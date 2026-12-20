@@ -1,13 +1,24 @@
 import * as Location from 'expo-location';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 export type Coords = { latitude: number; longitude: number };
 
 /** Pede permissão e devolve a posição atual (usa a última conhecida se o GPS demorar). */
 export async function getMyLocation(): Promise<Coords | null> {
-  const { status } = await Location.requestForegroundPermissionsAsync();
+  const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
   if (status !== 'granted') {
-    Alert.alert('Localização', 'Permita o acesso à localização para usar sua posição atual.');
+    // negada antes: o iPhone não pergunta de novo, só nos Ajustes
+    Alert.alert(
+      'Localização desligada',
+      canAskAgain
+        ? 'Permita o acesso à localização para usar sua posição atual.'
+        : 'Ative em Ajustes > Expo Go (ou Rota Mochileira) > Localização > "Durante o Uso".',
+      canAskAgain ? undefined : [{ text: 'Agora não', style: 'cancel' }, { text: 'Abrir Ajustes', onPress: () => Linking.openSettings() }],
+    );
+    return null;
+  }
+  if (!(await Location.hasServicesEnabledAsync())) {
+    Alert.alert('GPS desligado', 'Ative os Serviços de Localização em Ajustes > Privacidade e Segurança.');
     return null;
   }
   const last = await Location.getLastKnownPositionAsync();

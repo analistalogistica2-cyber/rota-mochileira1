@@ -61,7 +61,8 @@ export default function RootLayout() {
         <Stack.Screen name="doc-form" options={{ title: 'Carteira', presentation: 'modal' }} />
         <Stack.Screen name="budget-form" options={{ title: 'Orçamento', presentation: 'modal' }} />
         <Stack.Screen name="attraction" options={{ title: '' }} />
-        <Stack.Screen name="ideas" options={{ title: 'O que conhecer' }} />
+        <Stack.Screen name="ideas" options={{ title: 'Explorar' }} />
+        <Stack.Screen name="diagnostico" options={{ title: 'Testar mapa e buscas' }} />
       </Stack>
     </ThemeProvider>
   );

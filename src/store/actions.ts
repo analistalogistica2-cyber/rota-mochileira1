@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import { newId, newInviteCode, nowIso } from '@/lib/ids';
 import { isValidNights, planNightsChange, sortLegs } from '@/lib/legs';
+import { categoryInfo, type DiscoverItem } from '@/lib/discover';
 import { kindFromAttraction, safeHttps } from '@/lib/stops';
 import { supabase } from '@/lib/supabase';
 import { syncNow } from '@/lib/sync';
@@ -486,8 +487,26 @@ export function deletePoll(poll: Poll) {
 
 // ───────────────────────── explorar ─────────────────────────
 
-/** Põe uma atração no roteiro, "sem dia", com foto e link da fonte quando houver. */
-export function addAttractionToTrip(a: Attraction, tripId: string, summary?: string | null, city?: string | null) {
+/** Põe um lugar do "Descobrir" (OpenStreetMap) no roteiro, no dia escolhido (null = sem dia). */
+export function addDiscoverToTrip(item: DiscoverItem, tripId: string, date: string | null, city?: string | null) {
+  const notes = [item.label, item.openingHours ? `Horário: ${item.openingHours}` : null, item.website, item.phone].filter(Boolean).join('\n');
+  return saveStop({
+    id: newId(),
+    trip_id: tripId,
+    title: item.name.slice(0, 160),
+    city: city ?? null,
+    date,
+    kind: categoryInfo(item.category).kind,
+    notes: notes.slice(0, 3000) || null,
+    lat: item.lat,
+    lng: item.lng,
+    source_url: `https://www.openstreetmap.org/${item.id.replace(/^osm\//, '')}`,
+    source_label: 'OpenStreetMap',
+  });
+}
+
+/** Põe uma atração no roteiro, "sem dia" se não vier dia, com foto e link da fonte quando houver. */
+export function addAttractionToTrip(a: Attraction, tripId: string, summary?: string | null, city?: string | null, date: string | null = null) {
   const wiki = a.wikiLang && a.wikiTitle ? `https://${a.wikiLang}.wikipedia.org/wiki/${encodeURIComponent(a.wikiTitle.replace(/ /g, '_'))}` : null;
   const osm = a.osmId.startsWith('osm/') ? `https://www.openstreetmap.org/${a.osmId.slice(4)}` : null;
   return saveStop({
@@ -495,7 +514,7 @@ export function addAttractionToTrip(a: Attraction, tripId: string, summary?: str
     trip_id: tripId,
     title: a.name.slice(0, 160),
     city: city ?? null,
-    date: null,
+    date,
     kind: kindFromAttraction(a.kind),
     notes: (summary ?? a.summary)?.slice(0, 3000) || null,
     lat: a.lat,

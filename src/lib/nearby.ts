@@ -2,8 +2,7 @@ import { supabase } from './supabase';
 
 /**
  * Busca hostels e pousadas reais perto de um ponto usando o OpenStreetMap (API Overpass).
- * Com Supabase configurado, passa pela Edge Function `nearby-hostels` (identifica o app para o
- * Overpass e guarda cache); sem Supabase, chama o Overpass direto.
+ * Chama o Overpass direto do celular e, se falhar, a Edge Function `nearby-hostels` (que guarda cache).
  * Grátis e sem chave. Os dados são colaborativos: alguns lugares podem faltar ou estar desatualizados.
  * Exige atribuição "© OpenStreetMap" na tela.
  */
@@ -73,12 +72,13 @@ export async function searchNearby(
 ): Promise<NearbyPlace[]> {
   let elements: OsmElement[];
   try {
-    elements = supabase ? await viaSupabase(lat, lng, radiusKm) : await direct(lat, lng, radiusKm, includePousadas);
+    // direto do celular primeiro: os servidores do OpenStreetMap recusam pedidos da nuvem do Supabase (403/406)
+    elements = await direct(lat, lng, radiusKm, includePousadas);
   } catch (first) {
-    // se a função falhar, tenta direto uma vez
+    // se falhar, tenta pela função do Supabase (tem cache de buscas antigas da região)
     try {
-      elements = supabase ? await direct(lat, lng, radiusKm, includePousadas) : [];
       if (!supabase) throw first;
+      elements = await viaSupabase(lat, lng, radiusKm);
     } catch {
       throw new Error(
         first instanceof Error && first.name === 'AbortError'

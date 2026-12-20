@@ -6,6 +6,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Seções p
 
 ### Fixed
 
+- Mapa em branco: se o mapa não carregar, a aba mostra o motivo, "Tentar de novo" e um botão para abrir o app de mapas do celular. O `react-native-maps` agora é carregado de um jeito que não derruba a tela.
+- "Como chegar" que não abria: se o Apple Mapas não abrir, o app tenta o Google Maps no navegador e, se nada abrir, avisa.
+- Localização não encontrada: quando a permissão foi negada antes, o app explica e abre os Ajustes; também avisa quando o GPS do celular está desligado.
+- Hostels perto não achavam nada: o OpenStreetMap recusa pedidos vindos do Supabase (erros 403 e 406 nos logs de 19/12). A busca agora sai direto do celular e só usa o servidor como reserva.
 - O app abria vazio no celular que tinha dados salvos pela versão de 19/12: o formato salvo tinha outro número de versão e era descartado. Agora dados de qualquer versão são aceitos e completados.
 
 ### Changed
@@ -16,6 +20,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Seções p
 
 ### Added
 
+- Descobrir no destino por categoria: no roteiro aparece "Descobrir em {destino}" com Praias, Onde comer, Noite, Natureza, Cultura e Passeios. Cada uma lista lugares reais do OpenStreetMap perto do centro (os mais conhecidos com estrela), com dica da categoria, horário, distância, "Ver no mapa" e "+" para pôr no roteiro escolhendo o dia. A lista fica salva para ver sem internet.
+- Tela "Testar mapa e buscas" (Perfil → Algo não funciona?): confere internet, `.env`, servidor, OpenStreetMap, permissão e GPS, e o app de mapas, e deixa enviar o resultado.
 - "O que conhecer" no destino (com foto) ao criar a viagem e a partir do roteiro.
 - "Livre hoje" e diária média de hostel do destino no orçamento.
 - Código da Edge Function `trip-destination` e as migrations de 18 e 19/12 (0006 a 0009), recuperados do Supabase.

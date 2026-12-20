@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { type ErrorBoundaryProps, router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng, type Region } from 'react-native-maps';
+import type MapViewType from 'react-native-maps';
+import type { LatLng, Region } from 'react-native-maps';
 
 import { colors, fonts, mapStyle, radius } from '@/components/theme';
+import { maps, mapsLoadError } from '@/components/maps';
 import { Chip, Muted, Row, tap, Txt } from '@/components/ui';
 import { openInMaps } from '@/features/trip/RoteiroTab';
 import { formatDate } from '@/lib/format';
@@ -24,9 +26,48 @@ import { useStatus } from '@/store/status';
 const BRAZIL: Region = { latitude: -16.5, longitude: -43.5, latitudeDelta: 18, longitudeDelta: 18 };
 const NEAR_ME_KM = 5;
 
-export default function MapScreen() {
+/**
+ * Se o mapa der erro ao abrir, mostra o motivo (em vez de tela em branco) e deixa
+ * tentar de novo ou abrir o Apple Mapas. O texto do erro ajuda a corrigir: mande um print.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const insets = useSafeAreaInsets();
-  const mapRef = useRef<MapView>(null);
+  return (
+    <View style={{ flex: 1, padding: 20, paddingTop: insets.top + 24, gap: 12, backgroundColor: colors.paper }}>
+      <Txt weight="bold" size={22}>
+        O mapa não abriu
+      </Txt>
+      <Muted style={{ fontSize: 14.5, lineHeight: 21 }}>
+        O roteiro, os gastos e o resto do app continuam funcionando. Tente de novo; se continuar, mande um print desta tela.
+      </Muted>
+      <View style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.paperDeep }}>
+        <Txt size={12.5} color={colors.inkSoft} selectable>
+          {error?.message || String(error)}
+        </Txt>
+      </View>
+      <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
+        <Txt weight="bold" size={15} color={colors.onAccent}>
+          Tentar de novo
+        </Txt>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://maps.apple.com/' : 'https://www.google.com/maps')} style={{ alignSelf: 'center', padding: 10 }}>
+        <Txt weight="semibold" size={14} color={colors.accent}>
+          Abrir o app de mapas do celular
+        </Txt>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function MapScreen() {
+  if (!maps) throw new Error(`O mapa não carregou neste celular: ${mapsLoadError ?? 'módulo ausente'}`);
+  return <MapContent />;
+}
+
+function MapContent() {
+  const { default: MapView, Marker, Polyline, PROVIDER_GOOGLE } = maps!;
+  const insets = useSafeAreaInsets();
+  const mapRef = useRef<MapViewType>(null);
   const regionRef = useRef<Region>(BRAZIL);
   const trips = useTrips();
   const mapTripId = useData((s) => s.mapTripId);
@@ -219,7 +260,7 @@ export default function MapScreen() {
           const { latitude, longitude } = e.nativeEvent.coordinate;
           router.push({ pathname: '/stop-form', params: { tripId, lat: String(latitude), lng: String(longitude) } });
         }}>
-        {stopCoords.length > 1 && <Polyline coordinates={stopCoords} strokeColor={colors.ink} strokeWidth={3} lineDashPattern={[8, 6]} />}
+        {stopCoords.length > 1 && <Polyline coordinates={stopCoords} strokeColor={colors.accent} strokeWidth={3} lineDashPattern={[8, 6]} />}
 
         {stops
           .filter((s) => s.lat != null && s.lng != null)
@@ -411,6 +452,7 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
+  retry: { height: 50, borderRadius: radius.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   top: { position: 'absolute', top: 10, left: 0, right: 0, gap: 6, alignItems: 'stretch' },
   hint: {
     alignSelf: 'center',

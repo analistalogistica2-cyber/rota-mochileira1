@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { newId, nowIso } from '@/lib/ids';
 import type { Attraction, AttractionDetails } from '@/lib/attractions';
 import type { HostelPrice } from '@/lib/destination';
+import type { DiscoverItem } from '@/lib/discover';
 import type { NearbyPlace } from '@/lib/nearby';
 import { LOCAL_USER, TABLES, type TableName, type Tables } from '@/lib/types';
 
@@ -44,6 +45,9 @@ type DataState = {
   /** Ideias de lugares e diária de hostel de cada destino (por viagem). Fica salvo para ver offline; não sincroniza. */
   destinationInfo: Record<string, DestinationInfo>;
   setDestinationInfo: (tripId: string, info: DestinationInfo) => void;
+  /** Lugares por categoria do destino ("viagem:categoria"). Fica salvo para ver offline; não sincroniza. */
+  discoverCache: Record<string, { at: string; lat: number; lng: number; items: DiscoverItem[] }>;
+  setDiscover: (key: string, v: { at: string; lat: number; lng: number; items: DiscoverItem[] }) => void;
   saveAttractionDetails: (id: string, d: AttractionDetails) => void;
   /** Aumenta a cada alteração feita no celular (dispara a sincronização). */
   localEdits: number;
@@ -161,6 +165,8 @@ export const useData = create<DataState>()(
       setAttractions: (attractions) => set({ attractions }),
       destinationInfo: {},
       setDestinationInfo: (tripId, info) => set((s) => ({ destinationInfo: { ...s.destinationInfo, [tripId]: info } })),
+      discoverCache: {},
+      setDiscover: (key, v) => set((s) => ({ discoverCache: { ...s.discoverCache, [key]: v } })),
       saveAttractionDetails: (id, d) =>
         set((s) => {
           // guarda as 80 fichas mais recentes
@@ -269,7 +275,7 @@ export const useData = create<DataState>()(
             .filter((o) => o.attempts < MAX_ATTEMPTS),
         })),
       setLastSync: (iso) => set({ lastSyncAt: iso }),
-      clearAll: () => set({ rows: emptyRows(), outbox: [], lastSyncAt: null, mapTripId: null, uploads: [], fileDeletes: [], destinationInfo: {} }),
+      clearAll: () => set({ rows: emptyRows(), outbox: [], lastSyncAt: null, mapTripId: null, uploads: [], fileDeletes: [], destinationInfo: {}, discoverCache: {} }),
       };
     },
     {
@@ -290,6 +296,7 @@ export const useData = create<DataState>()(
         attractions: s.attractions,
         attractionDetails: s.attractionDetails,
         destinationInfo: s.destinationInfo,
+        discoverCache: s.discoverCache,
         uploads: s.uploads,
         fileDeletes: s.fileDeletes,
         hiddenPlaces: s.hiddenPlaces,
@@ -313,6 +320,7 @@ export const useData = create<DataState>()(
           hiddenPlaces: Array.isArray(p.hiddenPlaces) ? p.hiddenPlaces : [],
           attractionDetails: p.attractionDetails && typeof p.attractionDetails === 'object' ? p.attractionDetails : {},
           destinationInfo: p.destinationInfo && typeof p.destinationInfo === 'object' ? p.destinationInfo : {},
+          discoverCache: p.discoverCache && typeof p.discoverCache === 'object' ? p.discoverCache : {},
         };
       },
     },

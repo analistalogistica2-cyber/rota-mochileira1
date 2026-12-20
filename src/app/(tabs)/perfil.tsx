@@ -106,6 +106,9 @@ export default function ProfileScreen() {
         <Tip text="Antes de ir para lugar sem sinal, baixe a região no app de mapas do celular. O botão Como chegar abre direto lá." />
         <Tip text="A última busca de hostels fica guardada no mapa para consultar sem internet." />
       </View>
+
+      <SectionHeader title="Algo não funciona?" />
+      <Button title="Testar mapa e buscas" icon="pulse-outline" variant="ghost" onPress={() => router.push('/diagnostico')} />
     </Screen>
   );
 }

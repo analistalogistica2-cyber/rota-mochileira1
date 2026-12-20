@@ -2,36 +2,35 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { colors, radius } from '@/components/theme';
 import { Button, Empty, IconButton, type IconName, Muted, Row, tap, Txt } from '@/components/ui';
+import { CATEGORIES } from '@/lib/discover';
 import { groupByDay, kindInfo } from '@/lib/stops';
 import type { Stop, Trip } from '@/lib/types';
 import { setStopDate, toggleStopDone, useStops } from '@/store/actions';
 import { getData } from '@/store/data';
 
-/** Abre no app de mapas do celular (Apple Mapas no iPhone, Google Maps no Android). */
+/** Abre no app de mapas do celular (Apple Mapas no iPhone, Google Maps no Android). Se não abrir, tenta o Google Maps no navegador. */
 export function openInMaps(stop: Pick<Stop, 'lat' | 'lng' | 'title' | 'city'>) {
   const label = encodeURIComponent(stop.title);
+  const web = `https://www.google.com/maps/search/?api=1&query=${
+    stop.lat != null && stop.lng != null ? `${stop.lat},${stop.lng}` : encodeURIComponent(`${stop.title} ${stop.city ?? ''}`)
+  }`;
+  const fail = () => Alert.alert('Não abriu o mapa', 'Confira se o app Mapas está instalado e tente de novo.');
   if (Platform.OS === 'ios') {
     const q = encodeURIComponent([stop.title, stop.city].filter(Boolean).join(', '));
     const url =
       stop.lat != null && stop.lng != null ? `https://maps.apple.com/?ll=${stop.lat},${stop.lng}&q=${label}` : `https://maps.apple.com/?q=${q}`;
-    Linking.openURL(url);
+    Linking.openURL(url).catch(() => Linking.openURL(web).catch(fail));
     return;
   }
   const url =
     stop.lat != null && stop.lng != null
       ? `geo:${stop.lat},${stop.lng}?q=${stop.lat},${stop.lng}(${label})`
       : `geo:0,0?q=${encodeURIComponent([stop.title, stop.city].filter(Boolean).join(', '))}`;
-  Linking.openURL(url).catch(() =>
-    Linking.openURL(
-      `https://www.google.com/maps/search/?api=1&query=${
-        stop.lat != null && stop.lng != null ? `${stop.lat},${stop.lng}` : encodeURIComponent(`${stop.title} ${stop.city ?? ''}`)
-      }`,
-    ),
-  );
+  Linking.openURL(url).catch(() => Linking.openURL(web).catch(fail));
 }
 
 /** Troca a posição de duas paradas do mesmo dia (a ordem vale para as que não têm horário). */
@@ -62,29 +61,54 @@ export function RoteiroTab({ trip }: { trip: Trip }) {
       { text: 'Cancelar', style: 'cancel' as const },
     ]);
 
+  const explore = (cat: string) => {
+    tap();
+    router.push({ pathname: '/ideas', params: { tripId: trip.id, cat } });
+  };
   const ideasLink =
     trip.destination_name && trip.destination_lat != null ? (
+      <View style={styles.ideas}>
+        <Row style={{ gap: 8 }}>
+          <Ionicons name="compass-outline" size={18} color={colors.accentDeep} />
+          <Txt weight="bold" size={15.5} style={{ flex: 1 }}>
+            Descobrir em {trip.destination_name}
+          </Txt>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => explore('destaques')}>
+            <Txt weight="semibold" size={13.5} color={colors.accentDeep}>
+              Ver tudo
+            </Txt>
+          </Pressable>
+        </Row>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {CATEGORIES.map((c) => (
+            <Pressable
+              key={c.value}
+              accessibilityRole="button"
+              accessibilityLabel={`${c.label} em ${trip.destination_name}`}
+              onPress={() => explore(c.value)}
+              style={({ pressed }) => [styles.cat, pressed && { opacity: 0.8 }]}>
+              <Ionicons name={c.icon as IconName} size={20} color={colors.accent} />
+              <Txt weight="semibold" size={13}>
+                {c.label}
+              </Txt>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    ) : (
       <Pressable
         accessibilityRole="button"
-        onPress={() => {
-          tap();
-          router.push({ pathname: '/ideas', params: { tripId: trip.id } });
-        }}
+        onPress={() => router.push({ pathname: '/new-trip', params: { id: trip.id } })}
         style={({ pressed }) => [styles.ideas, pressed && { opacity: 0.85 }]}>
-        <View style={styles.ideasIcon}>
-          <Ionicons name="sparkles-outline" size={18} color={colors.accentDeep} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Txt weight="semibold" size={15}>
-            O que conhecer em {trip.destination_name}
+        <Row style={{ gap: 8 }}>
+          <Ionicons name="compass-outline" size={18} color={colors.accentDeep} />
+          <Txt weight="semibold" size={15} style={{ flex: 1 }}>
+            Escolha o destino para receber dicas de praias, restaurantes e passeios
           </Txt>
-          <Txt size={13} color={colors.inkSoft}>
-            Praias, museus, mirantes e mais, com foto
-          </Txt>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.inkSoft} />
+          <Ionicons name="chevron-forward" size={18} color={colors.inkSoft} />
+        </Row>
       </Pressable>
-    ) : null;
+    );
 
   if (stops.length === 0 && !trip.start_date) {
     return (
@@ -223,8 +247,8 @@ function StopCard({ stop: s, onPress, onMore }: { stop: Stop; onPress: () => voi
 }
 
 const styles = StyleSheet.create({
-  ideas: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
-  ideasIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  ideas: { gap: 10, padding: 12, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
+  cat: { width: 84, alignItems: 'center', gap: 6, paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.white },
   dayPill: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   addDay: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   free: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, borderRadius: radius.md, padding: 12 },

@@ -40,15 +40,15 @@ export function Txt({
   return (
     <Text
       {...props}
-      style={[{ fontFamily: fonts[weight], fontSize: size, color, lineHeight: Math.round(size * (isSign ? 1.02 : 1.4)) }, style]}
+      style={[{ fontFamily: fonts[weight], fontSize: size, color, lineHeight: Math.round(size * (isSign ? 1.2 : 1.4)) }, style]}
     />
   );
 }
 
-/** Título de letreiro: grande, condensado, em caixa alta como placa de rodoviária. */
-export function H1({ children, style, size = 44 }: { children: ReactNode; style?: StyleProp<TextStyle>; size?: number }) {
+/** Título grande da tela. */
+export function H1({ children, style, size = 30 }: { children: ReactNode; style?: StyleProp<TextStyle>; size?: number }) {
   return (
-    <Txt weight="signBlack" size={size} style={[{ textTransform: 'uppercase', letterSpacing: 0.2 }, style]}>
+    <Txt weight="bold" size={size} style={[{ letterSpacing: -0.5 }, style]}>
       {children}
     </Txt>
   );
@@ -93,7 +93,7 @@ export function Screen({ children, scroll = true, style }: { children: ReactNode
   );
 }
 
-/** Painel simples com borda fina. Use pouco: o padrão são listas com divisórias. */
+/** Cartão branco com borda clara e cantos arredondados. */
 export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; tone?: string }) {
   if (onPress) {
     return (
@@ -132,7 +132,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   return (
     <View style={{ marginTop: space.lg, gap: 6 }}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <Txt weight="sign" size={22} style={{ textTransform: 'uppercase', letterSpacing: 0.4 }}>
+        <Txt weight="bold" size={19} style={{ letterSpacing: -0.2 }}>
           {title}
         </Txt>
         {action && onAction && (
@@ -142,13 +142,12 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
               onAction();
             }}
             hitSlop={10}>
-            <Txt weight="semibold" size={14} color={colors.ink} style={{ textDecorationLine: 'underline' }}>
+            <Txt weight="semibold" size={14} color={colors.accent}>
               {action}
             </Txt>
           </Pressable>
         )}
       </Row>
-      <View style={{ height: 2, backgroundColor: colors.ink }} />
     </View>
   );
 }
@@ -168,10 +167,10 @@ type ButtonProps = {
 
 export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, style, small }: ButtonProps) {
   const palette = {
-    primary: { bg: colors.yellow, fg: colors.ink, border: colors.ink },
+    primary: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
     secondary: { bg: colors.ink, fg: colors.paper, border: colors.ink },
-    ghost: { bg: 'transparent', fg: colors.ink, border: colors.ink },
-    danger: { bg: 'transparent', fg: colors.stamp, border: colors.stamp },
+    ghost: { bg: colors.paper, fg: colors.ink, border: colors.line },
+    danger: { bg: colors.paper, fg: colors.stamp, border: colors.line },
   }[variant];
   return (
     <Pressable
@@ -184,7 +183,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       style={({ pressed }) => [
         styles.button,
         { height: small ? 38 : 50, backgroundColor: palette.bg, borderColor: palette.border, opacity: disabled ? 0.4 : 1 },
-        pressed && { transform: [{ translateY: 1 }], opacity: 0.85 },
+        pressed && { opacity: 0.8 },
         style,
       ]}>
       {loading ? (
@@ -243,8 +242,8 @@ export function Chip({ label, selected, onPress, icon }: { label: string; select
         onPress?.();
       }}
       style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && { opacity: 0.7 }]}>
-      {icon && <Ionicons name={icon} size={15} color={selected ? colors.paper : colors.ink} />}
-      <Txt weight="semibold" size={14} color={selected ? colors.paper : colors.ink}>
+      {icon && <Ionicons name={icon} size={15} color={selected ? colors.onAccent : colors.ink} />}
+      <Txt weight="semibold" size={14} color={selected ? colors.onAccent : colors.ink}>
         {label}
       </Txt>
     </Pressable>
@@ -255,7 +254,7 @@ export function ChipRow({ children }: { children: ReactNode }) {
   return <View style={styles.chipRow}>{children}</View>;
 }
 
-/** Abas da passagem: texto com sublinhado amarelo grosso na ativa. Com `scroll`, rolam para o lado. */
+/** Abas: texto com sublinhado azul na ativa. Com `scroll`, rolam para o lado. */
 export function Segmented<T extends string>({
   value,
   options,
@@ -280,7 +279,7 @@ export function Segmented<T extends string>({
         <Txt weight={active ? 'bold' : 'medium'} size={15} color={active ? colors.ink : colors.muted}>
           {o.label}
         </Txt>
-        <View style={[styles.tabBar, active && { backgroundColor: colors.yellow }]} />
+        <View style={[styles.tabBar, active && { backgroundColor: colors.accent }]} />
       </Pressable>
     );
   });
@@ -313,8 +312,8 @@ export function Progress({ value, height = 6 }: { value: number; height?: number
   const pct = Math.max(0, Math.min(1, value));
   const over = value > 1;
   return (
-    <View style={{ height, backgroundColor: colors.paperDeep, borderWidth: 1, borderColor: over ? colors.stamp : colors.ink }}>
-      <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: over ? colors.stamp : colors.yellow }} />
+    <View style={{ height, backgroundColor: colors.paperDeep, borderRadius: height, overflow: 'hidden' }}>
+      <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: height, backgroundColor: over ? colors.stamp : colors.accent }} />
     </View>
   );
 }
@@ -330,7 +329,7 @@ export function initials(name: string) {
   );
 }
 
-/** Iniciais num círculo de tinta. O "você" ganha o amarelo. */
+/** Iniciais num círculo. O "você" ganha o azul. */
 export function Avatar({ name, size = 34, me }: { name: string; size?: number; me?: boolean; ring?: boolean }) {
   return (
     <View
@@ -338,13 +337,13 @@ export function Avatar({ name, size = 34, me }: { name: string; size?: number; m
         width: size,
         height: size,
         borderRadius: size / 2,
-        borderWidth: 1.5,
-        borderColor: colors.ink,
-        backgroundColor: me ? colors.yellow : colors.paper,
+        backgroundColor: me ? colors.accent : colors.paperDeep,
+        borderWidth: 2,
+        borderColor: colors.paper,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Txt weight="sign" size={size * 0.46} style={{ lineHeight: size * 0.52 }}>
+      <Txt weight="bold" size={size * 0.38} color={me ? colors.onAccent : colors.inkSoft} style={{ lineHeight: size * 0.46 }}>
         {initials(name)}
       </Txt>
     </View>
@@ -372,23 +371,21 @@ export function AvatarStack({ names, size = 26, max = 4 }: { names: string[]; si
   );
 }
 
-/** Carimbo: texto com borda dupla, levemente torto, como carimbo de passaporte. */
-export function Stamp({ text, color = colors.stamp, rotate = -4 }: { text: string; color?: string; rotate?: number }) {
+/** Etiqueta de situação em pílula (ex.: "Em viagem"). O nome ficou da versão antiga, de carimbo. */
+export function Stamp({ text, color = colors.stamp }: { text: string; color?: string; rotate?: number }) {
   return (
-    <View style={{ alignSelf: 'flex-start', transform: [{ rotate: `${rotate}deg` }], borderWidth: 2, borderColor: color, borderRadius: 3, padding: 2 }}>
-      <View style={{ borderWidth: 1, borderColor: color, borderRadius: 2, paddingHorizontal: 7, paddingVertical: 1 }}>
-        <Txt weight="sign" size={15} color={color} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
-          {text}
-        </Txt>
-      </View>
+    <View style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: color, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 }}>
+      <Txt weight="semibold" size={12.5} color={color}>
+        {text}
+      </Txt>
     </View>
   );
 }
 
 /** Etiqueta discreta (sem caixa alta), para status pequenos. */
-export function Badge({ text, color = colors.ink, bg = colors.paperDeep, icon }: { text: string; color?: string; bg?: string; icon?: IconName }) {
+export function Badge({ text, color = colors.inkSoft, bg = colors.paperDeep, icon }: { text: string; color?: string; bg?: string; icon?: IconName }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: bg, paddingHorizontal: 9, paddingVertical: 3, borderRadius: radius.pill }}>
       {icon && <Ionicons name={icon} size={13} color={color} />}
       <Txt weight="semibold" size={12.5} color={color}>
         {text}
@@ -397,7 +394,7 @@ export function Badge({ text, color = colors.ink, bg = colors.paperDeep, icon }:
   );
 }
 
-/** Número grande de letreiro + rótulo. */
+/** Número grande + rótulo. */
 export function Figure({ value, label, color = colors.ink, size = 34 }: { value: string; label: string; color?: string; size?: number }) {
   return (
     <View style={{ gap: 2 }}>
@@ -416,7 +413,7 @@ export const styles = StyleSheet.create({
   screen: { flexGrow: 1, backgroundColor: colors.paper, padding: space.lg, gap: space.md, paddingBottom: 110 },
   card: {
     backgroundColor: colors.white,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: space.lg,
     gap: space.sm,
     borderWidth: 1,
@@ -424,7 +421,7 @@ export const styles = StyleSheet.create({
   },
   button: {
     borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     paddingHorizontal: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -433,8 +430,8 @@ export const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
     borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: 12,
@@ -448,16 +445,16 @@ export const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
     backgroundColor: colors.paper,
   },
-  chipSelected: { backgroundColor: colors.ink },
+  chipSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line },
   tab: { flex: 1, alignItems: 'center', paddingTop: 10, gap: 8 },
   tabScroll: { flexGrow: 0, flexShrink: 0, alignItems: 'center', paddingTop: 10, paddingHorizontal: 12, gap: 8 },
-  tabBar: { height: 4, alignSelf: 'stretch', backgroundColor: 'transparent' },
+  tabBar: { height: 3, alignSelf: 'stretch', borderRadius: 3, backgroundColor: 'transparent' },
   empty: { gap: 6, paddingVertical: 28, paddingHorizontal: 4 },
 });

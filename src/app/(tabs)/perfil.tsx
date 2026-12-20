@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SyncBadge } from '@/components/SyncBadge';
 import { colors } from '@/components/theme';
-import { Button, Field, Figure, H1, Muted, Row, Screen, SectionHeader, Stamp, Txt } from '@/components/ui';
+import { Badge, Button, Field, Figure, H1, Muted, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { syncNow } from '@/lib/sync';
@@ -65,15 +65,10 @@ export default function ProfileScreen() {
 
       {stats.cities.length > 0 && (
         <>
-          <SectionHeader title="Carimbos" />
+          <SectionHeader title="Cidades por onde passou" />
           <View style={styles.stamps}>
-            {stats.cities.slice(0, 12).map((c, i) => (
-              <Stamp
-                key={c}
-                text={c.replace(/\b\w/g, (l) => l.toUpperCase())}
-                color={[colors.stamp, colors.ink, colors.forest][i % 3]}
-                rotate={[-6, 4, -2, 7, -5, 3][i % 6]}
-              />
+            {stats.cities.slice(0, 12).map((c) => (
+              <Badge key={c} icon="location-outline" text={c.replace(/(^|\s)(\p{L})/gu, (m) => m.toUpperCase()).replace(/\bDe\b/g, 'de')} color={colors.accentDeep} bg={colors.accentSoft} />
             ))}
           </View>
         </>
@@ -118,7 +113,7 @@ export default function ProfileScreen() {
 function Tip({ text }: { text: string }) {
   return (
     <Row style={{ alignItems: 'stretch', gap: 12 }}>
-      <View style={{ width: 4, backgroundColor: colors.yellow }} />
+      <View style={{ width: 3, borderRadius: 3, backgroundColor: colors.accent }} />
       <Txt size={14.5} color={colors.inkSoft} style={{ flex: 1, lineHeight: 21 }}>
         {text}
       </Txt>
@@ -127,6 +122,6 @@ function Tip({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  board: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.ink, paddingVertical: 14, marginTop: 6 },
+  board: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.line, paddingVertical: 14, marginTop: 6 },
   stamps: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingVertical: 6 },
 });

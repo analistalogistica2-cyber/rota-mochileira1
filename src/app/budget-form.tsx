@@ -4,7 +4,10 @@ import { Alert } from 'react-native';
 
 import { colors, fonts } from '@/components/theme';
 import { Button, Field, Muted, Row, Screen } from '@/components/ui';
+import { lodgingEstimate } from '@/lib/budget';
 import { formatMoney, parseMoney, tripDays } from '@/lib/format';
+import { HostelPriceLine } from '@/features/trip/BudgetBlock';
+import { useDestinationInfo } from '@/features/destination/useDestination';
 import { saveBudget, useTrip } from '@/store/actions';
 
 const fmt = (v: number | null | undefined) => (v ? String(v).replace('.', ',') : '');
@@ -14,9 +17,12 @@ export default function BudgetFormScreen() {
   const trip = useTrip(tripId);
   const [total, setTotal] = useState(fmt(trip?.budget_total));
   const [daily, setDaily] = useState(fmt(trip?.budget_daily));
+  const { price } = useDestinationInfo(trip);
   if (!trip) return null;
 
   const days = tripDays(trip.start_date, trip.end_date);
+  const nights = days ? days - 1 : trip.date_mode === 'flexible' ? trip.flex_nights : null;
+  const lodging = lodgingEstimate(price?.dorm_brl, nights);
   const t = total.trim() ? parseMoney(total) : null;
   const d = daily.trim() ? parseMoney(daily) : null;
 
@@ -35,7 +41,7 @@ export default function BudgetFormScreen() {
         keyboardType="decimal-pad"
         placeholder="2500"
         autoFocus
-        style={{ fontFamily: fonts.signBlack, fontSize: 30, paddingVertical: 8 }}
+        style={{ fontFamily: fonts.bold, fontSize: 28, paddingVertical: 8 }}
       />
       <Field
         label="Quanto cada um pode gastar por dia"
@@ -43,8 +49,14 @@ export default function BudgetFormScreen() {
         onChangeText={setDaily}
         keyboardType="decimal-pad"
         placeholder="150"
-        style={{ fontFamily: fonts.signBlack, fontSize: 30, paddingVertical: 8 }}
+        style={{ fontFamily: fonts.bold, fontSize: 28, paddingVertical: 8 }}
       />
+      {price ? <HostelPriceLine price={price} currency={trip.currency} /> : null}
+      {lodging ? (
+        <Muted style={{ fontSize: 13.5 }}>
+          Só de hostel, {nights} {nights === 1 ? 'noite' : 'noites'} dão uns {formatMoney(lodging).replace(',00', '')} por pessoa no quarto compartilhado.
+        </Muted>
+      ) : null}
       {days && t && t > 0 ? (
         <Row style={{ justifyContent: 'space-between' }}>
           <Muted style={{ flex: 1 }}>

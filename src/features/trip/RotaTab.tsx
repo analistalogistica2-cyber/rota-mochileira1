@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { cityCode, colors } from '@/components/theme';
+import { colors, radius } from '@/components/theme';
 import { Button, Empty, Field, IconButton, Muted, Row, tap, Txt } from '@/components/ui';
 import { shortDate, tripDays } from '@/lib/format';
 import { legDates, MAX_NIGHTS, totalNights } from '@/lib/legs';
@@ -79,7 +79,7 @@ export function RotaTab({ trip }: { trip: Trip }) {
       ) : (
         <>
           <Row style={styles.summary}>
-            <Txt weight="sign" size={22} style={{ textTransform: 'uppercase' }}>
+            <Txt weight="bold" size={22}>
               {plural(nights, 'noite', 'noites')}
             </Txt>
             <Muted style={{ fontSize: 13.5, flex: 1, textAlign: 'right' }}>
@@ -97,9 +97,11 @@ export function RotaTab({ trip }: { trip: Trip }) {
             const d = dated?.[i];
             return (
               <View key={leg.id} style={styles.row}>
-                <Txt weight="signBlack" size={24} style={{ width: 54 }}>
-                  {cityCode(leg.city)}
-                </Txt>
+                <View style={styles.order}>
+                  <Txt weight="bold" size={14} color={colors.accentDeep}>
+                    {i + 1}
+                  </Txt>
+                </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt weight="bold" size={16}>
                     {leg.city}
@@ -162,7 +164,7 @@ export function RotaTab({ trip }: { trip: Trip }) {
       {!trip.start_date && legs.length > 0 && (
         <Pressable onPress={() => router.push({ pathname: '/new-trip', params: { id: trip.id } })} style={styles.link}>
           <Ionicons name="calendar-outline" size={15} color={colors.ink} />
-          <Txt weight="semibold" size={14} style={{ textDecorationLine: 'underline' }}>
+          <Txt weight="semibold" size={14} color={colors.accent}>
             Colocar a data de ida para ver o dia de cada cidade
           </Txt>
         </Pressable>
@@ -172,22 +174,25 @@ export function RotaTab({ trip }: { trip: Trip }) {
 }
 
 const styles = StyleSheet.create({
-  summary: { alignItems: 'baseline', gap: 12, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: colors.ink },
+  summary: { alignItems: 'baseline', gap: 12, paddingBottom: 2 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
+    padding: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
   },
+  order: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   stepper: { gap: 4, alignItems: 'center' },
   step: {
     width: 44,
     height: 44,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },

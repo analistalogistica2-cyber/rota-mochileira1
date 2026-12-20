@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { colors, radius } from '@/components/theme';
-import { TripTicket } from '@/components/TripTicket';
+import { TripCard } from '@/components/TripCard';
 import { Empty, IconButton, Muted, Row, Screen, tap, Txt, type IconName } from '@/components/ui';
 import { computeBalances } from '@/lib/balances';
-import { formatMoney, shortDate } from '@/lib/format';
+import { formatMoney, shortDate, todayIso } from '@/lib/format';
 import { routeSummary, totalNights } from '@/lib/legs';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import type { Section } from '@/lib/types';
@@ -29,7 +29,7 @@ import {
 import { getData } from '@/store/data';
 import { useStatus } from '@/store/status';
 
-/** Painel da viagem: a passagem em cima e, embaixo, uma linha para cada parte da viagem. */
+/** Painel da viagem: o cartão da viagem em cima e, embaixo, uma linha para cada parte da viagem. */
 export default function TripHub() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const trip = useTrip(id);
@@ -63,7 +63,10 @@ export default function TripHub() {
   const pl = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   // resumos de cada linha
-  const nextStop = stops.find((s) => !s.done);
+  const today = todayIso();
+  const dated = stops.filter((s) => s.date).sort((a, b) => (a.date as string).localeCompare(b.date as string) || (a.time ?? '99').localeCompare(b.time ?? '99'));
+  const undated = stops.length - dated.length;
+  const nextStop = dated.find((s) => !s.done && (s.date as string) >= today) ?? dated.find((s) => !s.done);
   const myBalance = me ? computeBalances(members, expenses).find((b) => b.memberId === me.id)?.net ?? 0 : 0;
   const openPolls = polls.filter((p) => !p.closed);
   const pendingVote = me ? openPolls.filter((p) => !votes.some((v) => v.poll_id === p.id && v.member_id === me.id)).length : 0;
@@ -82,7 +85,14 @@ export default function TripHub() {
       section: 'roteiro',
       title: 'Roteiro',
       icon: 'map-outline',
-      summary: stops.length === 0 ? 'Nenhuma parada ainda' : nextStop ? `Próxima: ${nextStop.title}${nextStop.date ? `, ${shortDate(nextStop.date)}` : ''}` : `${stops.length} paradas, todas feitas`,
+      summary:
+        stops.length === 0
+          ? 'Nenhuma parada ainda'
+          : nextStop
+            ? `Próxima: ${nextStop.title}, ${shortDate(nextStop.date)}${nextStop.time ? ` às ${nextStop.time}` : ''}`
+            : undated
+              ? `${pl(undated, 'lugar salvo', 'lugares salvos')} sem dia`
+              : `${stops.length} paradas, todas feitas`,
     },
     {
       section: 'gastos',
@@ -202,19 +212,19 @@ export default function TripHub() {
         }}
       />
 
-      <TripTicket trip={trip} stops={stops} passengers={members.length} total={total} big />
+      <TripCard trip={trip} stops={stops} passengers={members.length} total={total} big />
 
       {isSupabaseConfigured && (
         <Pressable onPress={share} style={({ pressed }) => [styles.invite, pressed && { backgroundColor: colors.paperDeep }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <Muted style={{ fontSize: 13 }}>Código para a galera entrar</Muted>
-            <Txt weight="signBlack" size={28} style={{ letterSpacing: 4 }}>
+            <Txt weight="bold" size={24} style={{ letterSpacing: 3 }}>
               {trip.invite_code}
             </Txt>
           </View>
           <Row style={{ gap: 6 }}>
-            <Ionicons name="share-outline" size={18} color={colors.ink} />
-            <Txt weight="bold" size={14.5} style={{ textDecorationLine: 'underline' }}>
+            <Ionicons name="share-outline" size={18} color={colors.accent} />
+            <Txt weight="bold" size={14.5} color={colors.accent}>
               Convidar
             </Txt>
           </Row>
@@ -223,7 +233,7 @@ export default function TripHub() {
       {canRenewCode && (
         <Pressable onPress={askNewCode} disabled={renewing} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4 }}>
           {renewing ? <ActivityIndicator size="small" color={colors.ink} /> : <Ionicons name="refresh" size={14} color={colors.muted} />}
-          <Muted style={{ fontSize: 13, textDecorationLine: 'underline' }}>Gerar código novo</Muted>
+          <Txt size={13} color={colors.accent}>Gerar código novo</Txt>
         </Pressable>
       )}
 
@@ -236,9 +246,11 @@ export default function TripHub() {
               router.push({ pathname: '/trip/[id]/[section]', params: { id: trip.id, section: r.section } });
             }}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.paperDeep }]}>
-            <Ionicons name={r.icon} size={24} color={colors.ink} style={{ width: 30 }} />
+            <View style={styles.icon}>
+              <Ionicons name={r.icon} size={20} color={colors.accentDeep} />
+            </View>
             <View style={{ flex: 1, gap: 1 }}>
-              <Txt weight="sign" size={22} style={{ textTransform: 'uppercase', letterSpacing: 0.4 }}>
+              <Txt weight="semibold" size={16.5}>
                 {r.title}
               </Txt>
               <Muted style={{ fontSize: 13.5 }} numberOfLines={1}>
@@ -250,7 +262,7 @@ export default function TripHub() {
                 </Txt>
               )}
             </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.ink} />
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         ))}
       </View>
@@ -263,19 +275,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 14,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.ink,
+    borderRadius: radius.lg,
+    backgroundColor: colors.paperDeep,
   },
-  list: { borderTopWidth: 2, borderTopColor: colors.ink, marginTop: 4 },
+  list: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', marginTop: 4, backgroundColor: colors.white },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 2,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
+  icon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
 });

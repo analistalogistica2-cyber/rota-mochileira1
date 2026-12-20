@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/big-shoulders-display": "^0.2.3",
     "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo/ui": "~58.2.0",
     "@expo/vector-icons": "^15.0.2",
@@ -56,7 +55,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types tests/balances.test.ts && node --experimental-strip-types tests/nearby.test.ts && node --experimental-strip-types tests/contact.test.ts && node --experimental-strip-types tests/legs.test.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:db": "node tests/db/trip_legs.test.mjs"
   },
   "private": true

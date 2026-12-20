@@ -44,5 +44,5 @@ export function TripPicker({ visible, onClose, onChoose }: { visible: boolean; o
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(23,34,59,0.45)', justifyContent: 'center', padding: 24 },
-  sheet: { backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.ink, borderRadius: radius.lg, padding: 18, gap: 10 },
+  sheet: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: 18, gap: 10 },
 });

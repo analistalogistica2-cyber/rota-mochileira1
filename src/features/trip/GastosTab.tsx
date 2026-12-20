@@ -142,8 +142,8 @@ export function GastosTab({ trip }: { trip: Trip }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', height: 14, borderWidth: 1.5, borderColor: colors.ink, gap: 1.5, backgroundColor: colors.ink },
-  swatch: { width: 10, height: 10, borderWidth: 1, borderColor: colors.ink },
+  bar: { flexDirection: 'row', height: 14, borderWidth: 1, borderColor: colors.line, gap: 1.5, backgroundColor: colors.ink },
+  swatch: { width: 10, height: 10, borderWidth: 1, borderColor: colors.line },
   receipt: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 6 },
   leader: { flex: 1, borderBottomWidth: 2, borderStyle: 'dotted', borderColor: colors.line, marginBottom: 6 },
   line: { gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, flexDirection: 'row', alignItems: 'center' },

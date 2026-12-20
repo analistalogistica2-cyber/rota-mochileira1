@@ -1,11 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useMemo } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors } from '@/components/theme';
-import { Button, Empty, IconButton, Muted, Row, tap, Txt } from '@/components/ui';
+import { colors, radius } from '@/components/theme';
+import { Button, Empty, IconButton, type IconName, Muted, Row, tap, Txt } from '@/components/ui';
+import { groupByDay, kindInfo } from '@/lib/stops';
 import type { Stop, Trip } from '@/lib/types';
-import { moveStop, toggleStopDone, useStops } from '@/store/actions';
+import { setStopDate, toggleStopDone, useStops } from '@/store/actions';
 import { getData } from '@/store/data';
 
 /** Abre no app de mapas do celular (Apple Mapas no iPhone, Google Maps no Android). */
@@ -31,132 +34,213 @@ export function openInMaps(stop: Pick<Stop, 'lat' | 'lng' | 'title' | 'city'>) {
   );
 }
 
-const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+/** Troca a posição de duas paradas do mesmo dia (a ordem vale para as que não têm horário). */
+function swapWithin(list: Stop[], i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= list.length) return;
+  const { upsert } = getData();
+  const a = list[i];
+  const b = list[j];
+  const pa = a.position === b.position ? a.position + dir : b.position;
+  upsert('stops', { ...a, position: pa });
+  upsert('stops', { ...b, position: a.position });
+}
 
-/** Roteiro como painel de partidas: data | destino | situação. */
+/** Roteiro por dia: cada dia da viagem com suas paradas em ordem de horário, e os lugares salvos "sem dia". */
 export function RoteiroTab({ trip }: { trip: Trip }) {
   const stops = useStops(trip.id);
+  const days = useMemo(() => groupByDay(trip, stops), [trip, stops]);
+  const open = (params: Record<string, string>) => router.push({ pathname: '/stop-form', params: { tripId: trip.id, ...params } });
 
-  const actions = (stop: Stop, i: number) =>
+  const actions = (stop: Stop, list: Stop[], i: number) =>
     Alert.alert(stop.title, undefined, [
-      { text: 'Editar', onPress: () => router.push({ pathname: '/stop-form', params: { tripId: trip.id, id: stop.id } }) },
-      ...(i > 0 ? [{ text: 'Mover para cima', onPress: () => moveStop(stops, i, -1) }] : []),
-      ...(i < stops.length - 1 ? [{ text: 'Mover para baixo', onPress: () => moveStop(stops, i, 1) }] : []),
+      { text: 'Editar', onPress: () => open({ id: stop.id }) },
+      ...(stop.date ? [{ text: 'Tirar do dia (sem dia)', onPress: () => setStopDate(stop, null) }] : []),
+      ...(i > 0 && !stop.time ? [{ text: 'Mover para cima', onPress: () => swapWithin(list, i, -1) }] : []),
+      ...(i < list.length - 1 && !stop.time ? [{ text: 'Mover para baixo', onPress: () => swapWithin(list, i, 1) }] : []),
       { text: 'Remover', style: 'destructive' as const, onPress: () => getData().remove('stops', stop.id) },
       { text: 'Cancelar', style: 'cancel' as const },
     ]);
 
-  return (
-    <View style={{ gap: 12 }}>
-      {stops.length === 0 ? (
-        <Empty title="Nenhuma parada ainda" text="Coloque as cidades e os lugares na ordem em que vocês vão passar. No mapa, segure o dedo num ponto para marcar ali.">
-          <Button title="Adicionar parada" icon="add" onPress={() => router.push({ pathname: '/stop-form', params: { tripId: trip.id } })} />
+  const ideasLink =
+    trip.destination_name && trip.destination_lat != null ? (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          tap();
+          router.push({ pathname: '/ideas', params: { tripId: trip.id } });
+        }}
+        style={({ pressed }) => [styles.ideas, pressed && { opacity: 0.85 }]}>
+        <View style={styles.ideasIcon}>
+          <Ionicons name="sparkles-outline" size={18} color={colors.accentDeep} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt weight="semibold" size={15}>
+            O que conhecer em {trip.destination_name}
+          </Txt>
+          <Txt size={13} color={colors.inkSoft}>
+            Praias, museus, mirantes e mais, com foto
+          </Txt>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.inkSoft} />
+      </Pressable>
+    ) : null;
+
+  if (stops.length === 0 && !trip.start_date) {
+    return (
+      <View style={{ gap: 12 }}>
+        {ideasLink}
+        <Empty title="Nenhuma parada ainda" text="Coloque os lugares que vocês querem conhecer. Com as datas da viagem, o roteiro fica separado por dia.">
+          <Button title="Adicionar parada" icon="add" onPress={() => open({})} />
         </Empty>
-      ) : (
-        <>
-          <View style={styles.boardHead}>
-            <Txt weight="semibold" size={12.5} color={colors.muted} style={{ width: 56 }}>
-              Data
-            </Txt>
-            <Txt weight="semibold" size={12.5} color={colors.muted} style={{ flex: 1 }}>
-              Parada
-            </Txt>
-            <Txt weight="semibold" size={12.5} color={colors.muted}>
-              Situação
-            </Txt>
-          </View>
-          {stops.map((s, i) => {
-            const [y, m, d] = (s.date ?? '').split('-');
-            return (
-              <Pressable
-                key={s.id}
-                onPress={() => router.push({ pathname: '/stop-form', params: { tripId: trip.id, id: s.id } })}
-                onLongPress={() => actions(s, i)}
-                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.paperDeep }]}>
-                <View style={{ width: 56 }}>
-                  {s.date && y ? (
-                    <>
-                      <Txt weight="signBlack" size={26}>
-                        {d}
-                      </Txt>
-                      <Txt weight="sign" size={14} color={colors.inkSoft}>
-                        {MONTHS[Number(m) - 1]}
-                      </Txt>
-                    </>
-                  ) : (
-                    <Txt weight="sign" size={20} color={colors.line}>
-                      {String(i + 1).padStart(2, '0')}
-                    </Txt>
-                  )}
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Txt weight="bold" size={16} color={s.done ? colors.muted : colors.ink}>
-                    {s.title}
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: 18 }}>
+      {ideasLink}
+
+      {days.map((day) => (
+        <View key={day.date ?? 'sem-dia'} style={{ gap: 8 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Row style={{ gap: 8, flex: 1 }}>
+              {day.number ? (
+                <View style={styles.dayPill}>
+                  <Txt weight="bold" size={13} color={colors.accentDeep}>
+                    Dia {day.number}
                   </Txt>
-                  {s.city ? <Muted style={{ fontSize: 13.5 }}>{s.city}</Muted> : null}
-                  {s.notes ? (
-                    <Muted style={{ fontSize: 13, marginTop: 2 }} numberOfLines={2}>
-                      {s.notes}
-                    </Muted>
-                  ) : null}
-                  <Row style={{ gap: 16, marginTop: 6 }}>
-                    <Pressable hitSlop={8} onPress={() => openInMaps(s)} style={styles.link}>
-                      <Ionicons name="navigate-outline" size={14} color={colors.ink} />
-                      <Txt weight="semibold" size={13} style={{ textDecorationLine: 'underline' }}>
-                        Como chegar
-                      </Txt>
-                    </Pressable>
-                    <IconButton icon="ellipsis-horizontal" label="Mais opções" onPress={() => actions(s, i)} />
-                  </Row>
                 </View>
-                <Pressable
-                  hitSlop={10}
-                  onPress={() => {
-                    tap();
-                    toggleStopDone(s);
-                  }}
-                  style={[styles.status, s.done && { backgroundColor: colors.ink }]}>
-                  {s.done ? (
-                    <Txt weight="bold" size={12.5} color={colors.paper}>
-                      Feito
-                    </Txt>
-                  ) : (
-                    <Txt weight="bold" size={12.5}>
-                      A ir
-                    </Txt>
-                  )}
-                </Pressable>
-              </Pressable>
-            );
-          })}
-          <Button title="Adicionar parada" icon="add" variant="ghost" onPress={() => router.push({ pathname: '/stop-form', params: { tripId: trip.id } })} />
-          <Pressable
-            onPress={() => {
-              getData().setMapTripId(trip.id);
-              router.push('/mapa');
-            }}
-            style={[styles.link, { alignSelf: 'center', paddingVertical: 6 }]}>
-            <Ionicons name="map-outline" size={15} color={colors.ink} />
-            <Txt weight="semibold" size={14} style={{ textDecorationLine: 'underline' }}>
-              Ver o roteiro no mapa
-            </Txt>
-          </Pressable>
-        </>
+              ) : null}
+              <Txt weight="bold" size={17} style={{ flexShrink: 1 }}>
+                {day.date ? day.label : `Sem dia · ${day.stops.length} ${day.stops.length === 1 ? 'lugar salvo' : 'lugares salvos'}`}
+              </Txt>
+            </Row>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={day.date ? `Adicionar parada em ${day.label}` : 'Adicionar lugar sem dia'}
+              hitSlop={10}
+              onPress={() => open(day.date ? { date: day.date } : {})}
+              style={styles.addDay}>
+              <Ionicons name="add" size={20} color={colors.accent} />
+            </Pressable>
+          </Row>
+
+          {day.stops.length === 0 ? (
+            <Pressable accessibilityRole="button" onPress={() => open(day.date ? { date: day.date } : {})} style={styles.free}>
+              <Muted style={{ fontSize: 13.5 }}>Dia livre. Toque para pôr um passeio.</Muted>
+            </Pressable>
+          ) : (
+            day.stops.map((s, i) => <StopCard key={s.id} stop={s} onPress={() => open({ id: s.id })} onMore={() => actions(s, day.stops, i)} />)
+          )}
+        </View>
+      ))}
+
+      {!days.some((d) => d.date === null) && (
+        <Button title="Salvar lugar sem dia" icon="bookmark-outline" variant="ghost" onPress={() => open({})} />
       )}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          getData().setMapTripId(trip.id);
+          router.push('/mapa');
+        }}
+        style={[styles.link, { alignSelf: 'center', paddingVertical: 6 }]}>
+        <Ionicons name="map-outline" size={16} color={colors.accent} />
+        <Txt weight="semibold" size={14} color={colors.accent}>
+          Ver o roteiro no mapa
+        </Txt>
+      </Pressable>
     </View>
   );
 }
 
+function StopCard({ stop: s, onPress, onMore }: { stop: Stop; onPress: () => void; onMore: () => void }) {
+  const k = kindInfo(s.kind);
+  return (
+    <Pressable onPress={onPress} onLongPress={onMore} style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.paperDeep }]}>
+      <View style={styles.timeCol}>
+        {s.time ? (
+          <Txt weight="bold" size={14} color={s.done ? colors.muted : colors.ink}>
+            {s.time}
+          </Txt>
+        ) : (
+          <View style={styles.kindDot}>
+            <Ionicons name={k.icon as IconName} size={16} color={colors.accentDeep} />
+          </View>
+        )}
+      </View>
+
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt weight="semibold" size={15.5} color={s.done ? colors.muted : colors.ink} style={s.done ? { textDecorationLine: 'line-through' } : undefined}>
+          {s.title}
+        </Txt>
+        <Txt size={13} color={colors.muted} numberOfLines={1}>
+          {[k.label, s.city].filter(Boolean).join(' · ')}
+        </Txt>
+        {s.notes ? (
+          <Txt size={13} color={colors.inkSoft} numberOfLines={2} style={{ marginTop: 2 }}>
+            {s.notes}
+          </Txt>
+        ) : null}
+        <Row style={{ gap: 14, marginTop: 6 }}>
+          <Pressable accessibilityRole="link" hitSlop={8} onPress={() => openInMaps(s)} style={styles.link}>
+            <Ionicons name="navigate-outline" size={14} color={colors.accent} />
+            <Txt weight="semibold" size={13} color={colors.accent}>
+              Como chegar
+            </Txt>
+          </Pressable>
+          {s.source_url ? (
+            <Pressable accessibilityRole="link" hitSlop={8} onPress={() => Linking.openURL(s.source_url as string)} style={styles.link}>
+              <Ionicons name="open-outline" size={14} color={colors.accent} />
+              <Txt weight="semibold" size={13} color={colors.accent}>
+                {s.source_label ?? 'Saiba mais'}
+              </Txt>
+            </Pressable>
+          ) : null}
+          <IconButton icon="ellipsis-horizontal" label={`Mais opções de ${s.title}`} onPress={onMore} />
+        </Row>
+      </View>
+
+      <View style={{ alignItems: 'flex-end', gap: 8 }}>
+        {s.photo_url ? <Image source={{ uri: s.photo_url }} style={styles.photo} contentFit="cover" transition={150} accessibilityIgnoresInvertColors /> : null}
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: s.done }}
+          accessibilityLabel={s.done ? `${s.title}, feito` : `Marcar ${s.title} como feito`}
+          hitSlop={10}
+          onPress={() => {
+            tap();
+            toggleStopDone(s);
+          }}
+          style={[styles.check, s.done && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
+          {s.done ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : null}
+        </Pressable>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  boardHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: colors.ink },
-  row: {
+  ideas: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
+  ideasIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  dayPill: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  addDay: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  free: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, borderRadius: radius.md, padding: 12 },
+  card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
+    padding: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
   },
-  status: { borderWidth: 1.5, borderColor: colors.ink, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 },
+  timeCol: { width: 44, paddingTop: 2 },
+  kindDot: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  photo: { width: 56, height: 56, borderRadius: radius.sm, backgroundColor: colors.paperDeep },
+  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: '#D1D5DB', alignItems: 'center', justifyContent: 'center' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });

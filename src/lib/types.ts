@@ -1,8 +1,18 @@
+export type DateMode = 'fixed' | 'flexible';
+
 export type Trip = {
   id: string;
   name: string;
   start_date: string | null; // YYYY-MM-DD
   end_date: string | null;
+  /** Destino principal escolhido na busca (com sugestões). */
+  destination_name: string | null;
+  destination_lat: number | null;
+  destination_lng: number | null;
+  /** 'flexible' = ainda sem data: só o mês (flex_month, dia 1) e quantas noites. */
+  date_mode: DateMode;
+  flex_month: string | null;
+  flex_nights: number | null;
   currency: string;
   invite_code: string;
   owner_id: string | null; // null enquanto o usuário não tem conta (modo local)
@@ -19,15 +29,25 @@ export type Member = {
   updated_at: string;
 };
 
+export type StopKind = 'passeio' | 'comer' | 'museu' | 'praia' | 'natureza' | 'transporte' | 'hospedagem' | 'noite' | 'outro';
+
 export type Stop = {
   id: string;
   trip_id: string;
   title: string;
   city: string | null;
+  /** null = lugar salvo "sem dia" */
   date: string | null;
+  /** HH:MM, opcional */
+  time: string | null;
+  kind: StopKind;
   notes: string | null;
   lat: number | null;
   lng: number | null;
+  /** Foto e fonte (Wikipédia, OpenStreetMap...) quando a parada veio das sugestões. Só https. */
+  photo_url: string | null;
+  source_url: string | null;
+  source_label: string | null;
   position: number;
   done: boolean;
   updated_at: string;

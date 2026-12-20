@@ -1,6 +1,6 @@
 # Rota Mochileira
 
-Identidade visual: passagem de ônibus de rodoviária e painel de partidas. Papel claro, tinta azul-marinho, amarelo de ônibus de linha e vermelho de carimbo; títulos em Big Shoulders Display e texto em Instrument Sans. Cada viagem aparece como uma passagem (origem e destino em sigla, picote, canhoto com passageiros).
+Identidade visual: limpa, no estilo dos apps de viagem de referência. Fundo branco, texto quase preto e uma única cor forte, o azul oceano `#0B6BFF`, só nos destaques (botão principal, item ativo, valores e links). Cantos arredondados, linhas claras, Instrument Sans em toda a interface. Os tokens ficam em `src/components/theme.ts`; texto sobre a etiqueta azul clara usa o azul escuro `#0753C9` para passar no contraste WCAG AA.
 
 App de mochileiros para celular (Expo SDK 58 + React Native + Supabase), feito para testar primeiro no Android.
 
@@ -8,13 +8,15 @@ App de mochileiros para celular (Expo SDK 58 + React Native + Supabase), feito p
 
 - **Viagens em grupo**: crie a viagem, adicione a galera (até quem não tem o app) e convide com um código de 6 letras.
 - **Rota multi-cidade**: cidades na ordem da viagem com quantas noites em cada uma (Rio 3 → Paraty 2 → Salvador 4). O app mostra o dia de chegada e de saída de cada cidade; ao mudar as noites de uma cidade, as datas dos passeios seguintes e a data de volta andam junto, até sem internet.
-- **Roteiro**: paradas em ordem, com data, cidade, anotações, "feito", reordenar e botão que abre a navegação no Google Maps.
+- **Destino e datas**: ao criar a viagem, o destino tem sugestões enquanto você digita (destinos de mochilão primeiro, com apelidos como "jeri" e "floripa"). As datas são escolhidas num calendário de ida e volta, com atalhos (próximo fim de semana, feriadão, 1 semana, 15 dias), ou em modo flexível (só o mês e quantas noites).
+- **O que conhecer**: escolhido o destino, o app mostra praias, museus, mirantes e outros lugares com foto; os marcados entram no roteiro como "sem dia". Também dá para abrir pelo roteiro.
+- **Roteiro por dia**: cada dia da viagem com as paradas em ordem de horário, tipo da parada (passeio, praia, comer, noite, transporte...), foto e link da fonte; dias vazios aparecem como "dia livre" e os lugares salvos ficam em "Sem dia" até ganhar um dia.
 - **Gastos em grupo**: quem pagou, divide entre quem, por categoria; o app calcula o saldo de cada um e **quem paga quanto pra quem** (com o menor número de Pix).
 - **Mochila**: checklist compartilhado da viagem, com lista básica de mochileiro em um toque.
 - **Mapa real**: Google Maps com o roteiro ligado por linha, hostels/voluntariados, sua posição, e "segure o dedo no mapa" para criar uma parada.
 - **Explorar (o que ver por aqui)**: igrejas, fortes, museus, praias, mirantes e natureza perto de você, com foto, história e distância a pé, vindos do Wikidata e da Wikipédia (grátis). Cada lugar abre com galeria de fotos, texto e botões "Pôr no roteiro" e "Como chegar". Também aparecem no mapa (pinos verdes, botão "O que ver"). A última busca e as fichas abertas ficam salvas para consultar sem sinal.
 - **Hostels perto de mim**: no Mapa, um toque busca hostels (e pousadas, se quiser) reais ao seu redor, com dados do OpenStreetMap — grátis, sem chave. Mova o mapa e use "Buscar hostels nesta área". Dá para salvar no catálogo, pôr no roteiro, abrir contato e ver avaliações. A última busca fica salva para ver offline.
-- **Orçamento**: quanto cada um pode gastar na viagem e por dia. O app soma a sua parte em cada gasto e avisa quando passa do combinado.
+- **Orçamento**: quanto cada um pode gastar na viagem e por dia. O app soma a sua parte em cada gasto, mostra quanto ainda está **livre hoje** e avisa quando passa do combinado. Com destino escolhido, mostra a **diária média de hostel** da cidade (tabela de referência no Supabase) e quanto dá só de hospedagem.
 - **Carteira**: fotos de passagens, reservas e documentos, guardadas no celular para abrir sem sinal no embarque. Documento pessoal pode ficar "só eu vejo".
 - **Diário**: o que rolou em cada dia, com até 12 fotos por registro, ligado às paradas do roteiro. As fotos abrem em tela cheia e dá para compartilhar.
 - **Votação**: enquetes do grupo ("onde passar o réveillon?"), um voto por pessoa, dá para trocar o voto até encerrar.
@@ -37,11 +39,10 @@ Abra o **Expo Go** no Android e leia o QR code. Mapa, localização e banco loca
 ## 2. Ligar o Supabase (login + grupo online)
 
 1. Crie um projeto em supabase.com.
-2. No **SQL Editor**, rode os arquivos de `supabase/migrations/` em ordem (0001 a 0005). O 0003 cria a pasta de fotos `trip-files` no Storage; o 0005 cria a rota multi-cidade (`trip_legs`).
-
-> O projeto `rota-mochileira` no Supabase tem migrations de 19/12 que não estão nesta pasta (roteiro por dia, preço médio de hostel, destino e datas flexíveis). O código dessas funções se perdeu; as colunas continuam no banco e não atrapalham o app.
-3. Copie `.env.example` para `.env` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Project Settings → API).
-4. Reinicie com `npx expo start -c`.
+2. No **SQL Editor**, rode os arquivos de `supabase/migrations/` em ordem (0001 a 0009). O 0003 cria a pasta de fotos `trip-files` no Storage; o 0005 cria a rota multi-cidade (`trip_legs`); 0006 a 0009 trazem roteiro por dia, preço de hostel e destino com datas flexíveis.
+3. Publique as Edge Functions de `supabase/functions/` (`attractions`, `nearby-hostels` e `trip-destination`).
+4. Copie `.env.example` para `.env` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Project Settings → API).
+5. Reinicie com `npx expo start -c`.
 
 > Por padrão o Supabase exige confirmar o e-mail ao criar conta. Para testar mais rápido: Authentication → Providers → Email → desligue "Confirm email".
 
@@ -70,12 +71,18 @@ src/app/                 telas (Expo Router)
   trip/[id]/index.tsx    painel da viagem
   trip/[id]/[section].tsx  cada parte da viagem (Rota, Roteiro, Gastos, Diário...)
   new-trip, join-trip, stop-form, expense-form, place-form, login  (modais)
+  ideas.tsx              o que conhecer no destino
 src/features/trip/       abas da viagem
 src/store/data.ts        banco local + fila de envio (zustand + expo-sqlite)
 src/store/actions.ts     leituras e ações (criar viagem, gasto, parada…)
 src/lib/sync.ts          motor de sincronização com o Supabase
 src/lib/balances.ts      cálculo de saldos e acerto de contas
 src/lib/legs.ts          datas de cada cidade da rota e o "empurrar datas"
+src/lib/stops.ts         roteiro por dia, tipos de parada e horário
+src/lib/dates.ts         calendário, atalhos de data e meses da data flexível
+src/lib/budget.ts        "livre hoje" e hospedagem estimada
+src/lib/destination.ts   sugestões de destino, lugares para conhecer e diária de hostel
+supabase/functions/      Edge Functions (atrações, hostels perto, destino)
 supabase/migrations/     tabelas + segurança (RLS) + funções de convite
 tests/                   testes da lógica (npm test)
 tests/db/                testes das migrations num Postgres local (npm run test:db)
@@ -106,7 +113,7 @@ tests/db/                testes das migrations num Postgres local (npm run test:
 ```bash
 npm run typecheck   # TypeScript
 npx expo lint       # lint
-npm test            # acerto de contas, hostels, contatos e rota
+npm test            # acerto de contas, hostels, contatos, rota, roteiro por dia, datas e orçamento
 npm run test:db     # migration da rota num Postgres local (PGlite)
 ```
 

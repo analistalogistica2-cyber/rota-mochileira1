@@ -59,7 +59,7 @@ export function DiarioTab({ trip }: { trip: Trip }) {
         return (
           <View key={date} style={{ gap: 10, marginTop: 8 }}>
             <View style={styles.dayHead}>
-              <Txt weight="signBlack" size={30} style={{ textTransform: 'uppercase' }}>
+              <Txt weight="signBlack" size={30}>
                 {t.big}
               </Txt>
               <Muted style={{ fontSize: 13.5, marginBottom: 4 }}>{t.small}</Muted>

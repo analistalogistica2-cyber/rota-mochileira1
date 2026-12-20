@@ -108,8 +108,8 @@ export default function DocFormScreen() {
             setPrivateTouched(true);
             setIsPrivate(v);
           }}
-          trackColor={{ true: colors.ink, false: colors.line }}
-          thumbColor={isPrivate ? colors.yellow : colors.white}
+          trackColor={{ true: colors.accent, false: colors.line }}
+          thumbColor={colors.white}
         />
       </Row>
 

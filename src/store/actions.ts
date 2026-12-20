@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import { newId, newInviteCode, nowIso } from '@/lib/ids';
 import { isValidNights, planNightsChange, sortLegs } from '@/lib/legs';
+import { kindFromAttraction, safeHttps } from '@/lib/stops';
 import { supabase } from '@/lib/supabase';
 import { syncNow } from '@/lib/sync';
 import type { Attraction } from '@/lib/attractions';
@@ -105,7 +106,11 @@ export function findMe(members: Member[]): Member | undefined {
 
 // ───────────────────────── escrita ─────────────────────────
 
-export function createTrip(input: { name: string; start_date: string | null; end_date: string | null; myName: string }) {
+export type TripDatesInput = Pick<Trip, 'start_date' | 'end_date' | 'date_mode' | 'flex_month' | 'flex_nights'>;
+/** lat/lng null = destino digitado sem internet (sem sugestão escolhida). */
+export type DestinationInput = { name: string; lat: number | null; lng: number | null } | null;
+
+export function createTrip(input: { name: string; myName: string; destination: DestinationInput } & TripDatesInput) {
   const { upsert, setMyName } = getData();
   const uid = currentUserId();
   const trip = upsert('trips', {
@@ -113,6 +118,12 @@ export function createTrip(input: { name: string; start_date: string | null; end
     name: input.name.trim(),
     start_date: input.start_date,
     end_date: input.end_date,
+    date_mode: input.date_mode,
+    flex_month: input.flex_month,
+    flex_nights: input.flex_nights,
+    destination_name: input.destination?.name ?? null,
+    destination_lat: input.destination?.lat ?? null,
+    destination_lng: input.destination?.lng ?? null,
     currency: 'BRL',
     invite_code: newInviteCode(),
     owner_id: uid,
@@ -129,7 +140,7 @@ export function createTrip(input: { name: string; start_date: string | null; end
   return trip;
 }
 
-export function updateTrip(trip: Trip, patch: Partial<Pick<Trip, 'name' | 'start_date' | 'end_date'>>) {
+export function updateTrip(trip: Trip, patch: Partial<Pick<Trip, 'name' | 'destination_name' | 'destination_lat' | 'destination_lng'> & TripDatesInput>) {
   getData().upsert('trips', { ...trip, ...patch });
 }
 
@@ -151,23 +162,36 @@ export function removeMember(member: Member): { ok: true } | { ok: false; reason
   return { ok: true };
 }
 
-export function saveStop(input: Omit<Stop, 'updated_at' | 'position' | 'done'> & Partial<Pick<Stop, 'position' | 'done'>>) {
+type StopExtras = 'position' | 'done' | 'time' | 'kind' | 'photo_url' | 'source_url' | 'source_label';
+
+export function saveStop(input: Omit<Stop, 'updated_at' | StopExtras> & Partial<Pick<Stop, StopExtras>>) {
   const existing = getData().rows.stops[input.id];
   const siblings = Object.values(getData().rows.stops).filter((s) => s.trip_id === input.trip_id);
   const position = input.position ?? existing?.position ?? (siblings.length ? Math.max(...siblings.map((s) => s.position)) + 1 : 0);
-  return getData().upsert('stops', { done: existing?.done ?? false, ...input, position });
-}
-
-export function moveStop(stops: Stop[], index: number, dir: -1 | 1) {
-  const target = index + dir;
-  if (target < 0 || target >= stops.length) return;
-  const reordered = stops.slice();
-  [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-  const { upsert } = getData();
-  reordered.forEach((s, i) => {
-    if (s.position !== i) upsert('stops', { ...s, position: i });
+  const merged = {
+    done: existing?.done ?? false,
+    time: existing?.time ?? null,
+    kind: existing?.kind ?? 'passeio',
+    photo_url: existing?.photo_url ?? null,
+    source_url: existing?.source_url ?? null,
+    source_label: existing?.source_label ?? null,
+    ...input,
+  };
+  // o banco só aceita https: o que não for vira null em vez de travar a fila de envio
+  return getData().upsert('stops', {
+    ...merged,
+    photo_url: safeHttps(merged.photo_url, 600),
+    source_url: safeHttps(merged.source_url),
+    source_label: merged.source_label?.slice(0, 80) ?? null,
+    position,
   });
 }
+
+/** Muda a parada de dia (ou para "Sem dia", com null). */
+export function setStopDate(stop: Stop, date: string | null) {
+  getData().upsert('stops', { ...stop, date });
+}
+
 
 export function toggleStopDone(stop: Stop) {
   getData().upsert('stops', { ...stop, done: !stop.done });
@@ -321,6 +345,7 @@ export function addPlaceToTrip(place: Place, tripId: string) {
     title: place.name,
     city: place.city,
     date: null,
+    kind: 'hospedagem',
     notes: [place.description, place.contact].filter(Boolean).join('\n') || null,
     lat: place.lat,
     lng: place.lng,
@@ -461,15 +486,22 @@ export function deletePoll(poll: Poll) {
 
 // ───────────────────────── explorar ─────────────────────────
 
-export function addAttractionToTrip(a: Attraction, tripId: string, summary?: string | null) {
+/** Põe uma atração no roteiro, "sem dia", com foto e link da fonte quando houver. */
+export function addAttractionToTrip(a: Attraction, tripId: string, summary?: string | null, city?: string | null) {
+  const wiki = a.wikiLang && a.wikiTitle ? `https://${a.wikiLang}.wikipedia.org/wiki/${encodeURIComponent(a.wikiTitle.replace(/ /g, '_'))}` : null;
+  const osm = a.osmId.startsWith('osm/') ? `https://www.openstreetmap.org/${a.osmId.slice(4)}` : null;
   return saveStop({
     id: newId(),
     trip_id: tripId,
-    title: a.name,
-    city: null,
+    title: a.name.slice(0, 160),
+    city: city ?? null,
     date: null,
-    notes: (summary ?? a.summary) || null,
+    kind: kindFromAttraction(a.kind),
+    notes: (summary ?? a.summary)?.slice(0, 3000) || null,
     lat: a.lat,
     lng: a.lng,
+    photo_url: a.thumb,
+    source_url: wiki ?? osm,
+    source_label: wiki ? 'Wikipédia' : osm ? 'OpenStreetMap' : null,
   });
 }

@@ -128,7 +128,7 @@ export default function ExploreScreen() {
           text="A lista vem da Wikipédia. Em lugar pequeno pode ter pouca coisa cadastrada. Tente o raio de 10 km."
         />
       ) : (
-        <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }}>
           {items.map((a) => (
             <Pressable
               key={a.osmId}

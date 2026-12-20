@@ -134,7 +134,7 @@ export default function AttractionScreen() {
             }}
             style={styles.link}>
             <Ionicons name="book-outline" size={16} color={colors.ink} />
-            <Txt weight="semibold" size={14.5} style={{ textDecorationLine: 'underline' }}>
+            <Txt weight="semibold" size={14.5} color={colors.accent}>
               {details.url.includes('wikidata') ? 'Ver ficha completa no Wikidata' : 'Ler o artigo inteiro na Wikipédia'}
             </Txt>
           </Pressable>
@@ -148,7 +148,7 @@ export default function AttractionScreen() {
           }}
           style={styles.link}>
           <Ionicons name="map-outline" size={16} color={colors.ink} />
-          <Txt weight="semibold" size={14.5} style={{ textDecorationLine: 'underline' }}>
+          <Txt weight="semibold" size={14.5} color={colors.accent}>
             Ver no mapa com as outras atrações
           </Txt>
         </Pressable>

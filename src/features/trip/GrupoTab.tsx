@@ -83,13 +83,13 @@ export function GrupoTab({ trip }: { trip: Trip }) {
           style={styles.add}
           accessibilityLabel="Adicionar pessoa"
         >
-          <Ionicons name="person-add-outline" size={20} color={colors.ink} />
+          <Ionicons name="person-add-outline" size={20} color={colors.onAccent} />
         </Pressable>
       </Row>
       <Muted style={{ fontSize: 13.5 }}>
         Quem não tem o app entra na divisão de gastos do mesmo jeito.
         {isSupabaseConfigured
-          ? " Quem baixar entra com o código da passagem e assume o próprio nome."
+          ? " Quem baixar entra com o código da viagem e assume o próprio nome."
           : ""}
       </Muted>
 
@@ -170,9 +170,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
-    backgroundColor: colors.yellow,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -185,8 +183,8 @@ const styles = StyleSheet.create({
   cta: {
     gap: 8,
     padding: 16,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
     borderRadius: radius.md,
     backgroundColor: colors.white,
     marginTop: 6,

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SyncBadge } from '@/components/SyncBadge';
 import { colors } from '@/components/theme';
-import { TripTicket } from '@/components/TripTicket';
+import { TripCard } from '@/components/TripCard';
 import { Button, H1, Muted, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { tripStatus } from '@/lib/format';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -36,7 +36,7 @@ export default function TripsScreen() {
     return map;
   }, [trips, members, expenses, stops]);
 
-  // a passagem em destaque: a viagem em andamento ou a próxima a sair
+  // a viagem em destaque: a em andamento ou a próxima a sair
   const featured = useMemo(() => {
     const now = trips.find((t) => tripStatus(t.start_date, t.end_date).kind === 'now');
     if (now) return now;
@@ -49,7 +49,7 @@ export default function TripsScreen() {
   const ticket = (t: Trip, big?: boolean) => {
     const i = info.get(t.id);
     return (
-      <TripTicket
+      <TripCard
         key={t.id}
         big={big}
         trip={t}
@@ -64,15 +64,15 @@ export default function TripsScreen() {
   return (
     <Screen style={{ paddingTop: insets.top + 10 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Txt weight="sign" size={17} style={{ letterSpacing: 1.5 }}>
-          ROTA MOCHILEIRA
+        <Txt weight="bold" size={17} color={colors.accent}>
+          Rota Mochileira
         </Txt>
         <SyncBadge />
       </Row>
 
       {trips.length === 0 ? (
         <View style={{ gap: 14, marginTop: 28 }}>
-          <H1 size={56}>Nenhuma{'\n'}passagem{'\n'}ainda</H1>
+          <H1 size={34}>Para onde vai{'\n'}o próximo mochilão?</H1>
           <Muted style={{ fontSize: 16, lineHeight: 23, maxWidth: 330 }}>
             Crie a viagem e chame a galera. Aqui fica o roteiro, quem pagou o quê e o que falta na mochila. Funciona sem sinal na estrada.
           </Muted>
@@ -82,7 +82,7 @@ export default function TripsScreen() {
       ) : (
         <>
           <View style={{ marginTop: 18, gap: 12 }}>
-            <H1>{featured ? (tripStatus(featured.start_date, featured.end_date).kind === 'now' ? 'Na estrada' : 'Próxima partida') : 'Suas passagens'}</H1>
+            <H1>{featured ? (tripStatus(featured.start_date, featured.end_date).kind === 'now' ? 'Na estrada' : 'Próxima viagem') : 'Suas viagens'}</H1>
             {featured ? ticket(featured, true) : others.map((t) => ticket(t))}
           </View>
 
@@ -93,12 +93,12 @@ export default function TripsScreen() {
 
           {featured && others.length > 0 && (
             <>
-              <SectionHeader title="Outras passagens" />
+              <SectionHeader title="Outras viagens" />
               <View style={{ gap: 12 }}>{others.map((t) => ticket(t))}</View>
             </>
           )}
           <Txt size={12} color={colors.muted} style={{ marginTop: 8 }}>
-            Toque numa passagem para abrir o roteiro, os gastos e a mochila.
+            Toque numa viagem para abrir o roteiro, os gastos e a mochila.
           </Txt>
         </>
       )}

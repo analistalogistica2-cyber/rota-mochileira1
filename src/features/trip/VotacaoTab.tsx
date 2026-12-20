@@ -100,11 +100,11 @@ function PollCard({
                 tap();
                 if (myMemberId) vote(poll, myMemberId, o.id);
               }}
-              style={[styles.option, isMine && { borderColor: colors.ink, borderWidth: 2 }]}>
-              <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: won || isMine ? colors.yellow : colors.paperDeep }]} />
+              style={[styles.option, isMine && { borderColor: colors.accent, borderWidth: 2 }]}>
+              <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: won || isMine ? colors.accentSoft : colors.paperDeep }]} />
               <Row style={{ justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 11 }}>
                 <Row style={{ gap: 8, flex: 1 }}>
-                  {isMine && <Ionicons name="checkmark-circle" size={18} color={colors.ink} />}
+                  {isMine && <Ionicons name="checkmark-circle" size={18} color={colors.accent} />}
                   <Txt weight={isMine || won ? 'bold' : 'medium'} size={15} style={{ flex: 1 }}>
                     {o.text}
                   </Txt>
@@ -128,7 +128,7 @@ function PollCard({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 8, padding: 16, borderWidth: 1.5, borderColor: colors.ink, borderRadius: radius.md, backgroundColor: colors.white },
-  option: { borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.white },
+  card: { gap: 8, padding: 16, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.white },
+  option: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.white },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
 });

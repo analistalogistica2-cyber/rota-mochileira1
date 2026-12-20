@@ -307,8 +307,8 @@ export default function MapScreen() {
             }}
             disabled={searching}>
             <View style={styles.nearMe}>
-              {searching ? <ActivityIndicator color={colors.ink} /> : <Ionicons name="bed" size={18} color={colors.ink} />}
-              <Txt weight="bold" size={15}>
+              {searching ? <ActivityIndicator color={colors.onAccent} /> : <Ionicons name="bed" size={18} color={colors.onAccent} />}
+              <Txt weight="bold" size={15} color={colors.onAccent}>
                 {searching ? 'Procurando' : 'Hostels'}
               </Txt>
             </View>
@@ -418,8 +418,8 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 12.5,
     fontFamily: fonts.medium,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.sm,
@@ -434,8 +434,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   bottomBar: {
     position: 'absolute',
@@ -450,9 +450,7 @@ const styles = StyleSheet.create({
   nearMe: {
     height: 52,
     borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
-    backgroundColor: colors.yellow,
+    backgroundColor: colors.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -463,8 +461,8 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: radius.md,
     backgroundColor: colors.paper,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -474,8 +472,8 @@ const styles = StyleSheet.create({
     right: 12,
     bottom: 12,
     backgroundColor: colors.paper,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
     borderRadius: radius.lg,
     padding: 16,
     gap: 4,

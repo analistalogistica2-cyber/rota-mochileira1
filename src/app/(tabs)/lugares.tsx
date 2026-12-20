@@ -99,14 +99,14 @@ export default function PlacesScreen() {
           router.push('/mapa');
         }}
         style={({ pressed }) => [styles.nearby, pressed && { opacity: 0.85 }]}>
-        <Ionicons name="locate" size={20} color={colors.ink} />
+        <Ionicons name="locate" size={20} color={colors.onAccent} />
         <View style={{ flex: 1 }}>
-          <Txt weight="bold" size={15}>
+          <Txt weight="bold" size={15} color={colors.onAccent}>
             Procurar hostels perto de mim
           </Txt>
-          <Muted style={{ fontSize: 13 }}>Mapa com o que tem num raio de 5 km</Muted>
+          <Txt size={13} color={colors.onAccent}>Mapa com o que tem num raio de 5 km</Txt>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+        <Ionicons name="chevron-forward" size={18} color={colors.onAccent} />
       </Pressable>
 
       {list.length === 0 ? (
@@ -119,7 +119,7 @@ export default function PlacesScreen() {
           }
         />
       ) : (
-        <View style={{ borderTopWidth: 2, borderTopColor: colors.ink }}>
+        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }}>
           {list.map((p) => {
             const link = contactLink(p.contact);
             const isHostel = p.type === 'hostel';
@@ -177,7 +177,7 @@ function TextLink({ icon, text, onPress }: { icon: 'add' | 'chatbubble-outline' 
       }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <Ionicons name={icon} size={15} color={colors.ink} />
-      <Txt weight="semibold" size={13.5} style={{ textDecorationLine: 'underline' }}>
+      <Txt weight="semibold" size={13.5} color={colors.accent}>
         {text}
       </Txt>
     </Pressable>
@@ -186,15 +186,15 @@ function TextLink({ icon, text, onPress }: { icon: 'add' | 'chatbubble-outline' 
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(23,34,59,0.45)', justifyContent: 'center', padding: 24 },
-  sheet: { backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.ink, borderRadius: radius.lg, padding: 18, gap: 10 },
+  sheet: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: 18, gap: 10 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 12,
     borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
     backgroundColor: colors.white,
   },
   searchInput: { flex: 1, paddingVertical: 12, fontSize: 16, fontFamily: fonts.medium, color: colors.ink },
@@ -204,9 +204,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 14,
     borderRadius: radius.md,
-    backgroundColor: colors.yellow,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
+    backgroundColor: colors.accent,
   },
   place: { paddingVertical: 14, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
 });

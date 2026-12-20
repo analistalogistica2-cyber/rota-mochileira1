@@ -1,9 +1,4 @@
 import {
-  BigShouldersDisplay_600SemiBold,
-  BigShouldersDisplay_800ExtraBold,
-  BigShouldersDisplay_900Black,
-} from '@expo-google-fonts/big-shoulders-display';
-import {
   InstrumentSans_400Regular,
   InstrumentSans_500Medium,
   InstrumentSans_600SemiBold,
@@ -22,15 +17,12 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const navTheme = {
   ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, background: colors.paper, card: colors.paper, text: colors.ink, border: colors.line, primary: colors.ink },
+  colors: { ...DefaultTheme.colors, background: colors.paper, card: colors.paper, text: colors.ink, border: colors.line, primary: colors.accent },
 };
 
 export default function RootLayout() {
   useSyncEngine();
   const [loaded, error] = useFonts({
-    BigShouldersDisplay_600SemiBold,
-    BigShouldersDisplay_800ExtraBold,
-    BigShouldersDisplay_900Black,
     InstrumentSans_400Regular,
     InstrumentSans_500Medium,
     InstrumentSans_600SemiBold,
@@ -49,8 +41,8 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.paper },
-          headerTintColor: colors.ink,
-          headerTitleStyle: { fontFamily: fonts.bold, fontSize: 17 },
+          headerTintColor: colors.accent,
+          headerTitleStyle: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink },
           headerShadowVisible: false,
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: colors.paper },
@@ -69,6 +61,7 @@ export default function RootLayout() {
         <Stack.Screen name="doc-form" options={{ title: 'Carteira', presentation: 'modal' }} />
         <Stack.Screen name="budget-form" options={{ title: 'Orçamento', presentation: 'modal' }} />
         <Stack.Screen name="attraction" options={{ title: '' }} />
+        <Stack.Screen name="ideas" options={{ title: 'O que conhecer' }} />
       </Stack>
     </ThemeProvider>
   );

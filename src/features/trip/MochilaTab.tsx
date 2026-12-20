@@ -52,7 +52,7 @@ export function MochilaTab({ trip }: { trip: Trip }) {
           style={[ui.input, { flex: 1 }]}
         />
         <Pressable onPress={add} style={styles.add} accessibilityLabel="Adicionar item">
-          <Ionicons name="add" size={24} color={colors.ink} />
+          <Ionicons name="add" size={24} color={colors.onAccent} />
         </Pressable>
       </Row>
 
@@ -78,7 +78,7 @@ export function MochilaTab({ trip }: { trip: Trip }) {
                 </Txt>
               </Txt>
               <Pressable onPress={() => addBasicPacking(trip.id)} hitSlop={8}>
-                <Txt weight="semibold" size={14} style={{ textDecorationLine: 'underline' }}>
+                <Txt weight="semibold" size={14} color={colors.accent}>
                   Completar com a lista básica
                 </Txt>
               </Pressable>
@@ -97,8 +97,8 @@ export function MochilaTab({ trip }: { trip: Trip }) {
                       togglePacking(it);
                     }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingVertical: 2 }}>
-                    <View style={[styles.box, it.checked && { backgroundColor: colors.ink }]}>
-                      {it.checked && <Ionicons name="checkmark" size={16} color={colors.yellow} />}
+                    <View style={[styles.box, it.checked && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
+                      {it.checked && <Ionicons name="checkmark" size={16} color={colors.onAccent} />}
                     </View>
                     <Txt size={15.5} color={it.checked ? colors.muted : colors.ink} style={{ flex: 1, textDecorationLine: it.checked ? 'line-through' : 'none' }}>
                       {it.name}
@@ -117,7 +117,7 @@ export function MochilaTab({ trip }: { trip: Trip }) {
 }
 
 const styles = StyleSheet.create({
-  add: { width: 50, height: 50, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
+  add: { width: 50, height: 50, borderRadius: radius.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   item: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  box: { width: 24, height: 24, borderRadius: 3, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
 });

@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { newId, nowIso } from '@/lib/ids';
 import type { Attraction, AttractionDetails } from '@/lib/attractions';
+import type { HostelPrice } from '@/lib/destination';
 import type { NearbyPlace } from '@/lib/nearby';
 import { LOCAL_USER, TABLES, type TableName, type Tables } from '@/lib/types';
 
@@ -13,6 +14,8 @@ import { LOCAL_USER, TABLES, type TableName, type Tables } from '@/lib/types';
  * Toda alteração vai primeiro para `rows` (a tela atualiza na hora) e entra na fila `outbox`.
  * O motor de sincronização (src/lib/sync.ts) envia a fila ao Supabase quando houver internet.
  */
+
+export type DestinationInfo = { at: string; lat: number; lng: number; price: HostelPrice | null; ideas: Attraction[] | null };
 
 export type Op = {
   id: string;
@@ -38,6 +41,9 @@ type DataState = {
   attractions: { at: string; lat: number; lng: number; radiusKm: number; items: Attraction[] } | null;
   attractionDetails: Record<string, AttractionDetails & { at: string }>;
   setAttractions: (a: DataState['attractions']) => void;
+  /** Ideias de lugares e diária de hostel de cada destino (por viagem). Fica salvo para ver offline; não sincroniza. */
+  destinationInfo: Record<string, DestinationInfo>;
+  setDestinationInfo: (tripId: string, info: DestinationInfo) => void;
   saveAttractionDetails: (id: string, d: AttractionDetails) => void;
   /** Aumenta a cada alteração feita no celular (dispara a sincronização). */
   localEdits: number;
@@ -153,6 +159,8 @@ export const useData = create<DataState>()(
       attractions: null,
       attractionDetails: {},
       setAttractions: (attractions) => set({ attractions }),
+      destinationInfo: {},
+      setDestinationInfo: (tripId, info) => set((s) => ({ destinationInfo: { ...s.destinationInfo, [tripId]: info } })),
       saveAttractionDetails: (id, d) =>
         set((s) => {
           // guarda as 80 fichas mais recentes
@@ -261,7 +269,7 @@ export const useData = create<DataState>()(
             .filter((o) => o.attempts < MAX_ATTEMPTS),
         })),
       setLastSync: (iso) => set({ lastSyncAt: iso }),
-      clearAll: () => set({ rows: emptyRows(), outbox: [], lastSyncAt: null, mapTripId: null, uploads: [], fileDeletes: [] }),
+      clearAll: () => set({ rows: emptyRows(), outbox: [], lastSyncAt: null, mapTripId: null, uploads: [], fileDeletes: [], destinationInfo: {} }),
       };
     },
     {
@@ -277,6 +285,7 @@ export const useData = create<DataState>()(
         nearby: s.nearby,
         attractions: s.attractions,
         attractionDetails: s.attractionDetails,
+        destinationInfo: s.destinationInfo,
         uploads: s.uploads,
         fileDeletes: s.fileDeletes,
         hiddenPlaces: s.hiddenPlaces,
@@ -286,6 +295,10 @@ export const useData = create<DataState>()(
         const p = (persisted ?? {}) as Partial<DataState>;
         const rows = { ...emptyRows() } as Record<string, Record<string, unknown>>;
         for (const [k, v] of Object.entries(p.rows ?? {})) if (v && typeof v === 'object') rows[k] = v as Record<string, unknown>;
+        // versões antigas não tinham destino, datas flexíveis nem horário/tipo nas paradas: completa
+        for (const t of ['trips', 'stops'] as const) {
+          for (const [id, r] of Object.entries(rows[t])) rows[t][id] = normalize(t, r as Tables[typeof t]);
+        }
         return {
           ...current,
           ...p,
@@ -295,6 +308,7 @@ export const useData = create<DataState>()(
           fileDeletes: Array.isArray(p.fileDeletes) ? p.fileDeletes : [],
           hiddenPlaces: Array.isArray(p.hiddenPlaces) ? p.hiddenPlaces : [],
           attractionDetails: p.attractionDetails && typeof p.attractionDetails === 'object' ? p.attractionDetails : {},
+          destinationInfo: p.destinationInfo && typeof p.destinationInfo === 'object' ? p.destinationInfo : {},
         };
       },
     },
@@ -317,6 +331,23 @@ function normalize<T extends TableName>(table: T, row: Tables[T]): Tables[T] {
       ...t,
       budget_total: t.budget_total == null ? null : Number(t.budget_total),
       budget_daily: t.budget_daily == null ? null : Number(t.budget_daily),
+      destination_name: t.destination_name ?? null,
+      destination_lat: t.destination_lat ?? null,
+      destination_lng: t.destination_lng ?? null,
+      date_mode: t.date_mode === 'flexible' ? 'flexible' : 'fixed',
+      flex_month: t.flex_month ?? null,
+      flex_nights: t.flex_nights ?? null,
+    } as Tables[T];
+  }
+  if (table === 'stops') {
+    const s = row as Tables['stops'];
+    return {
+      ...s,
+      time: s.time ?? null,
+      kind: s.kind ?? 'passeio',
+      photo_url: s.photo_url ?? null,
+      source_url: s.source_url ?? null,
+      source_label: s.source_label ?? null,
     } as Tables[T];
   }
   if (table === 'journal_entries') {

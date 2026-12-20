@@ -1,0 +1,404 @@
+import * as Crypto from 'expo-crypto';
+import { useMemo } from 'react';
+
+import { newId, newInviteCode } from '@/lib/ids';
+import { supabase } from '@/lib/supabase';
+import { syncNow } from '@/lib/sync';
+import type { Attraction } from '@/lib/attractions';
+import { discardPhotos } from '@/lib/files';
+import {
+  LOCAL_USER,
+  type Expense,
+  type JournalEntry,
+  type Member,
+  type PackingItem,
+  type Place,
+  type Poll,
+  type PollVote,
+  type Stop,
+  type Trip,
+  type TripDocument,
+} from '@/lib/types';
+
+import { getData, useData } from './data';
+import { currentUserId } from './status';
+
+// ───────────────────────── leitura ─────────────────────────
+
+export function useTrips(): Trip[] {
+  const trips = useData((s) => s.rows.trips);
+  return useMemo(
+    () =>
+      Object.values(trips).sort((a, b) =>
+        (b.start_date ?? b.updated_at).localeCompare(a.start_date ?? a.updated_at),
+      ),
+    [trips],
+  );
+}
+
+export function useTrip(id: string | undefined): Trip | undefined {
+  return useData((s) => (id ? s.rows.trips[id] : undefined));
+}
+
+export function useMembers(tripId: string | undefined): Member[] {
+  const all = useData((s) => s.rows.trip_members);
+  return useMemo(
+    () =>
+      Object.values(all)
+        .filter((m) => m.trip_id === tripId)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [all, tripId],
+  );
+}
+
+export function useStops(tripId: string | undefined | null): Stop[] {
+  const all = useData((s) => s.rows.stops);
+  return useMemo(
+    () =>
+      Object.values(all)
+        .filter((x) => x.trip_id === tripId)
+        .sort((a, b) => a.position - b.position || (a.date ?? '').localeCompare(b.date ?? '')),
+    [all, tripId],
+  );
+}
+
+export function useExpenses(tripId: string | undefined): Expense[] {
+  const all = useData((s) => s.rows.expenses);
+  return useMemo(
+    () =>
+      Object.values(all)
+        .filter((x) => x.trip_id === tripId)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at)),
+    [all, tripId],
+  );
+}
+
+export function usePacking(tripId: string | undefined): PackingItem[] {
+  const all = useData((s) => s.rows.packing_items);
+  return useMemo(
+    () =>
+      Object.values(all)
+        .filter((x) => x.trip_id === tripId)
+        .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)),
+    [all, tripId],
+  );
+}
+
+export function usePlaces(): Place[] {
+  const all = useData((s) => s.rows.places);
+  const hidden = useData((s) => s.hiddenPlaces);
+  return useMemo(() => {
+    const skip = new Set(hidden);
+    return Object.values(all)
+      .filter((p) => !skip.has(p.id))
+      .sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
+  }, [all, hidden]);
+}
+
+/** O participante que representa o usuário deste celular na viagem. */
+export function findMe(members: Member[]): Member | undefined {
+  const uid = currentUserId();
+  return members.find((m) => m.user_id === LOCAL_USER || (uid != null && m.user_id === uid));
+}
+
+// ───────────────────────── escrita ─────────────────────────
+
+export function createTrip(input: { name: string; start_date: string | null; end_date: string | null; myName: string }) {
+  const { upsert, setMyName } = getData();
+  const uid = currentUserId();
+  const trip = upsert('trips', {
+    id: newId(),
+    name: input.name.trim(),
+    start_date: input.start_date,
+    end_date: input.end_date,
+    currency: 'BRL',
+    invite_code: newInviteCode(),
+    owner_id: uid,
+    budget_total: null,
+    budget_daily: null,
+  });
+  upsert('trip_members', {
+    id: newId(),
+    trip_id: trip.id,
+    user_id: uid ?? LOCAL_USER,
+    name: input.myName.trim() || 'Eu',
+  });
+  if (input.myName.trim()) setMyName(input.myName.trim());
+  return trip;
+}
+
+export function updateTrip(trip: Trip, patch: Partial<Pick<Trip, 'name' | 'start_date' | 'end_date'>>) {
+  getData().upsert('trips', { ...trip, ...patch });
+}
+
+export function addMember(tripId: string, name: string) {
+  return getData().upsert('trip_members', { id: newId(), trip_id: tripId, user_id: null, name: name.trim() });
+}
+
+export function renameMember(member: Member, name: string) {
+  getData().upsert('trip_members', { ...member, name: name.trim() });
+}
+
+/** Não deixa remover quem tem gastos (senão a conta não fecha). */
+export function removeMember(member: Member): { ok: true } | { ok: false; reason: string } {
+  const expenses = Object.values(getData().rows.expenses).filter((e) => e.trip_id === member.trip_id);
+  if (expenses.some((e) => e.paid_by === member.id || e.split_between.includes(member.id))) {
+    return { ok: false, reason: `${member.name} aparece em gastos da viagem. Edite ou apague esses gastos antes.` };
+  }
+  getData().remove('trip_members', member.id);
+  return { ok: true };
+}
+
+export function saveStop(input: Omit<Stop, 'updated_at' | 'position' | 'done'> & Partial<Pick<Stop, 'position' | 'done'>>) {
+  const existing = getData().rows.stops[input.id];
+  const siblings = Object.values(getData().rows.stops).filter((s) => s.trip_id === input.trip_id);
+  const position = input.position ?? existing?.position ?? (siblings.length ? Math.max(...siblings.map((s) => s.position)) + 1 : 0);
+  return getData().upsert('stops', { done: existing?.done ?? false, ...input, position });
+}
+
+export function moveStop(stops: Stop[], index: number, dir: -1 | 1) {
+  const target = index + dir;
+  if (target < 0 || target >= stops.length) return;
+  const reordered = stops.slice();
+  [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  const { upsert } = getData();
+  reordered.forEach((s, i) => {
+    if (s.position !== i) upsert('stops', { ...s, position: i });
+  });
+}
+
+export function toggleStopDone(stop: Stop) {
+  getData().upsert('stops', { ...stop, done: !stop.done });
+}
+
+export function saveExpense(input: Omit<Expense, 'updated_at'>) {
+  return getData().upsert('expenses', input);
+}
+
+export function addPackingItem(tripId: string, name: string, category = 'geral') {
+  return getData().upsert('packing_items', { id: newId(), trip_id: tripId, name: name.trim(), category, checked: false });
+}
+
+export function togglePacking(item: PackingItem) {
+  getData().upsert('packing_items', { ...item, checked: !item.checked });
+}
+
+export const BASIC_PACKING: { category: string; items: string[] }[] = [
+  { category: 'documentos', items: ['RG ou passaporte', 'Cartão do SUS / seguro viagem', 'Cartões e um pouco de dinheiro', 'Cópia dos documentos (foto no celular)'] },
+  { category: 'roupas', items: ['Camisetas', 'Bermuda / calça leve', 'Casaco corta-vento', 'Roupa de banho', 'Chinelo', 'Tênis confortável', 'Roupas íntimas e meias'] },
+  { category: 'higiene', items: ['Escova e pasta de dente', 'Protetor solar', 'Repelente', 'Toalha de secagem rápida', 'Remédios de uso pessoal'] },
+  { category: 'eletrônicos', items: ['Carregador do celular', 'Power bank', 'Fone de ouvido', 'Adaptador de tomada'] },
+  { category: 'hostel', items: ['Cadeado para locker', 'Tapa-olho e protetor auricular', 'Lanterna', 'Saco estanque / ziplocs'] },
+];
+
+export function addBasicPacking(tripId: string) {
+  const existing = new Set(
+    Object.values(getData().rows.packing_items)
+      .filter((p) => p.trip_id === tripId)
+      .map((p) => p.name.toLowerCase()),
+  );
+  let added = 0;
+  for (const group of BASIC_PACKING) {
+    for (const name of group.items) {
+      if (existing.has(name.toLowerCase())) continue;
+      addPackingItem(tripId, name, group.category);
+      added++;
+    }
+  }
+  return added;
+}
+
+export function savePlace(input: Omit<Place, 'updated_at' | 'created_by'> & { created_by?: string | null }) {
+  const existing = getData().rows.places[input.id];
+  return getData().upsert('places', { ...input, created_by: existing?.created_by ?? input.created_by ?? currentUserId() });
+}
+
+export function canEditPlace(place: Place) {
+  const uid = currentUserId();
+  return place.created_by == null || place.created_by === uid;
+}
+
+/** Denuncia um lugar do catálogo (golpe, não existe, spam...). Com 3 denúncias some para todos. */
+export async function reportPlace(place: Place, reason: string) {
+  if (!supabase) throw new Error('Supabase não configurado');
+  const uid = currentUserId();
+  if (!uid) throw new Error('Entre na sua conta para denunciar.');
+  const { error } = await supabase.from('place_reports').insert({ place_id: place.id, user_id: uid, reason: reason.slice(0, 300) });
+  // 23505 = já denunciou esse lugar antes: tudo bem
+  if (error && error.code !== '23505') throw new Error(error.message);
+  getData().hidePlace(place.id);
+}
+
+/** Só o dono da viagem: troca o código de convite (o antigo para de funcionar). */
+export async function regenerateInviteCode(tripId: string) {
+  if (!supabase) throw new Error('Supabase não configurado');
+  const { data, error } = await supabase.rpc('regenerate_invite_code', { p_trip_id: tripId });
+  if (error) throw new Error(error.message);
+  await syncNow();
+  return data as string;
+}
+
+/** Dono da viagem (ou viagem só no celular). */
+export function isTripOwner(trip: Trip) {
+  return trip.owner_id == null || trip.owner_id === currentUserId();
+}
+
+export function addPlaceToTrip(place: Place, tripId: string) {
+  return saveStop({
+    id: newId(),
+    trip_id: tripId,
+    title: place.name,
+    city: place.city,
+    date: null,
+    notes: [place.description, place.contact].filter(Boolean).join('\n') || null,
+    lat: place.lat,
+    lng: place.lng,
+  });
+}
+
+// ───────────────────────── online ─────────────────────────
+
+export async function fetchOpenMembers(code: string) {
+  if (!supabase) throw new Error('Supabase não configurado');
+  const { data, error } = await supabase.rpc('trip_open_members', { p_code: code });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as { id: string; name: string; trip_name: string }[];
+}
+
+export async function joinTrip(code: string, name: string, memberId: string | null) {
+  if (!supabase) throw new Error('Supabase não configurado');
+  const { data, error } = await supabase.rpc('join_trip', { p_code: code, p_name: name, p_member_id: memberId });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Código de convite não encontrado. Confira com quem te mandou.');
+  if (name.trim()) getData().setMyName(name.trim());
+  await syncNow();
+  return data as string;
+}
+
+// ───────────────────────── orçamento ─────────────────────────
+
+export function saveBudget(trip: Trip, total: number | null, daily: number | null) {
+  getData().upsert('trips', { ...trip, budget_total: total, budget_daily: daily });
+}
+
+// ───────────────────────── carteira ─────────────────────────
+
+export function useDocuments(tripId: string | undefined): TripDocument[] {
+  const all = useData((s) => s.rows.documents);
+  return useMemo(
+    () =>
+      Object.values(all)
+        .filter((d) => d.trip_id === tripId)
+        .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.title.localeCompare(b.title)),
+    [all, tripId],
+  );
+}
+
+export function saveDocument(input: Omit<TripDocument, 'updated_at' | 'owner_id'>) {
+  const existing = getData().rows.documents[input.id];
+  if (existing?.photo && existing.photo !== input.photo) discardPhotos([existing.photo]);
+  return getData().upsert('documents', { ...input, owner_id: existing?.owner_id ?? currentUserId() });
+}
+
+export function deleteDocument(doc: TripDocument) {
+  if (doc.photo) discardPhotos([doc.photo]);
+  getData().remove('documents', doc.id);
+}
+
+// ───────────────────────── diário ─────────────────────────
+
+export function useJournal(tripId: string | undefined): JournalEntry[] {
+  const all = useData((s) => s.rows.journal_entries);
+  return useMemo(
+    () =>
+      Object.values(all)
+        .filter((j) => j.trip_id === tripId)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at)),
+    [all, tripId],
+  );
+}
+
+export function saveJournal(input: Omit<JournalEntry, 'updated_at'>) {
+  const existing = getData().rows.journal_entries[input.id];
+  if (existing) {
+    const removed = existing.photos.filter((k) => !input.photos.includes(k));
+    discardPhotos(removed);
+  }
+  return getData().upsert('journal_entries', input);
+}
+
+export function deleteJournal(entry: JournalEntry) {
+  discardPhotos(entry.photos);
+  getData().remove('journal_entries', entry.id);
+}
+
+// ───────────────────────── votação ─────────────────────────
+
+export function usePolls(tripId: string | undefined): Poll[] {
+  const all = useData((s) => s.rows.polls);
+  return useMemo(
+    () =>
+      Object.values(all)
+        .filter((p) => p.trip_id === tripId)
+        .sort((a, b) => Number(a.closed) - Number(b.closed) || b.updated_at.localeCompare(a.updated_at)),
+    [all, tripId],
+  );
+}
+
+export function useVotes(tripId: string | undefined): PollVote[] {
+  const all = useData((s) => s.rows.poll_votes);
+  return useMemo(() => Object.values(all).filter((v) => v.trip_id === tripId), [all, tripId]);
+}
+
+export function createPoll(tripId: string, question: string, options: string[], createdBy: string | null) {
+  return getData().upsert('polls', {
+    id: newId(),
+    trip_id: tripId,
+    question: question.trim(),
+    options: options.map((t, i) => ({ id: `o${i + 1}`, text: t.trim() })),
+    created_by: createdBy,
+    closed: false,
+  });
+}
+
+/** Id do voto = hash de enquete + participante: votar de novo (até em outro celular) troca o voto. */
+async function voteId(pollId: string, memberId: string) {
+  const hex = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${pollId}:${memberId}`);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export async function vote(poll: Poll, memberId: string, optionId: string) {
+  if (poll.closed) return;
+  const id = await voteId(poll.id, memberId);
+  const existing = getData().rows.poll_votes[id];
+  if (existing?.option_id === optionId) {
+    getData().remove('poll_votes', id); // tocar de novo tira o voto
+    return;
+  }
+  getData().upsert('poll_votes', { id, poll_id: poll.id, trip_id: poll.trip_id, member_id: memberId, option_id: optionId });
+}
+
+export function closePoll(poll: Poll) {
+  getData().upsert('polls', { ...poll, closed: true });
+}
+
+export function deletePoll(poll: Poll) {
+  const votes = Object.values(getData().rows.poll_votes).filter((v) => v.poll_id === poll.id);
+  for (const v of votes) getData().remove('poll_votes', v.id);
+  getData().remove('polls', poll.id);
+}
+
+// ───────────────────────── explorar ─────────────────────────
+
+export function addAttractionToTrip(a: Attraction, tripId: string, summary?: string | null) {
+  return saveStop({
+    id: newId(),
+    trip_id: tripId,
+    title: a.name,
+    city: null,
+    date: null,
+    notes: (summary ?? a.summary) || null,
+    lat: a.lat,
+    lng: a.lng,
+  });
+}

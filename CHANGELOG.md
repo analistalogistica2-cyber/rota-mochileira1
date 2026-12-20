@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Seções p
 
 ## 2026-12-20
 
+### Fixed
+
+- O app abria vazio no celular que tinha dados salvos pela versão de 19/12: o formato salvo tinha outro número de versão e era descartado. Agora dados de qualquer versão são aceitos e completados.
+
 ### Changed
 
 - Visual novo: fundo branco, azul oceano (#0B6BFF) só nos destaques, cantos arredondados e Instrument Sans em tudo. A capa em forma de passagem de ônibus virou um cartão de viagem; saiu a fonte de letreiro Big Shoulders Display.

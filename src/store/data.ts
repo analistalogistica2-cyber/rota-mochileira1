@@ -274,7 +274,11 @@ export const useData = create<DataState>()(
     },
     {
       name: 'rota-mochileira-data',
-      version: 1,
+      // A versão de 19/12 do app (cujo código se perdeu) salvou com outro número de versão.
+      // Sem `migrate`, o zustand descarta os dados salvos quando o número não bate e o app abre vazio.
+      // Aqui qualquer versão é aceita: o `merge` abaixo completa o que faltar no formato atual.
+      version: 3,
+      migrate: (persisted) => persisted as DataState,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         rows: s.rows,

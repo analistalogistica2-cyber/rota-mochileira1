@@ -7,16 +7,10 @@ import { supabase } from './supabase';
  * Exige atribuição "© OpenStreetMap" na tela.
  */
 
+import { fetchOverpass } from './discover';
 import { buildQuery, parseElements, type NearbyPlace, type OsmElement } from './osm';
 
 export * from './osm';
-
-const ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-];
-
 
 async function viaSupabase(lat: number, lng: number, radiusKm: number): Promise<OsmElement[]> {
   if (!supabase) throw new Error('sem supabase');
@@ -35,33 +29,9 @@ async function viaSupabase(lat: number, lng: number, radiusKm: number): Promise<
   return ((data as { elements?: OsmElement[] })?.elements ?? []) as OsmElement[];
 }
 
+/** Direto do celular, com os servidores em paralelo escalonado (ver `fetchOverpass`). */
 async function direct(lat: number, lng: number, radiusKm: number, includePousadas: boolean): Promise<OsmElement[]> {
-  const body = `data=${encodeURIComponent(buildQuery(lat, lng, radiusKm * 1000, includePousadas))}`;
-  let lastError: unknown = null;
-  for (const url of ENDPOINTS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'application/json, */*',
-          'User-Agent': 'RotaMochileira/1.0 (app de mochileiros)',
-        },
-        body,
-        signal: controller.signal,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as { elements?: OsmElement[] };
-      return json.elements ?? [];
-    } catch (e) {
-      lastError = e;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  return (await fetchOverpass(buildQuery(lat, lng, radiusKm * 1000, includePousadas))) as OsmElement[];
 }
 
 export async function searchNearby(

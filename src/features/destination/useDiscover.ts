@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { type DiscoverCategory, discover } from '@/lib/discover';
 import type { Trip } from '@/lib/types';
 import { getData, useData } from '@/store/data';
+
+import { discoverSources } from './discoverSources';
 import { useStatus } from '@/store/status';
 
 const FRESH_MS = 14 * 86_400_000;
 
 /**
- * Lugares de uma categoria no destino da viagem (OpenStreetMap, direto do celular).
+ * Lugares de uma categoria no destino da viagem (OpenStreetMap; reservas em `discoverSources`).
  * Usa o que está salvo e atualiza com internet a cada 14 dias ou quando o destino muda.
  * `attempt` muda a cada "tentar de novo".
  */
@@ -29,7 +31,7 @@ export function useDiscover(trip: Pick<Trip, 'id' | 'destination_lat' | 'destina
   useEffect(() => {
     if (!shouldFetch || !cacheKey || !category || lat == null || lng == null || reqKey == null) return;
     let cancelled = false;
-    discover(category, lat, lng)
+    discover(category, lat, lng, discoverSources())
       .then((items) => {
         if (cancelled) return;
         getData().setDiscover(cacheKey, { at: new Date().toISOString(), lat, lng, items });

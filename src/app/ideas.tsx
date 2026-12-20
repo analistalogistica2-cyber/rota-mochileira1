@@ -184,7 +184,7 @@ export default function ExploreDestinationScreen() {
             })}
 
             {found.savedAt && !found.loading ? (
-              <Muted style={{ fontSize: 12 }}>Dados © OpenStreetMap. Ficam salvos no celular para ver sem internet.</Muted>
+              <Muted style={{ fontSize: 12 }}>Dados © OpenStreetMap e Wikipédia. Ficam salvos no celular para ver sem internet.</Muted>
             ) : null}
           </View>
         )}

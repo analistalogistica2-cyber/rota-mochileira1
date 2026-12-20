@@ -78,8 +78,22 @@ export async function runDiagnostics(onProgress?: (r: CheckResult[]) => void): P
 
   push(
     await step('osm', 'OpenStreetMap direto do celular', async () => {
-      const els = await fetchOverpass(buildDiscoverQuery('praias', FLORIPA.lat, FLORIPA.lng, 5), 20_000);
+      const els = await fetchOverpass(buildDiscoverQuery('praias', FLORIPA.lat, FLORIPA.lng, 10));
       return { status: 'ok', detail: `${els.length} praias perto do centro de Floripa` };
+    }),
+  );
+
+  push(
+    await step('osm-server', 'OpenStreetMap pelo servidor (reserva)', async () => {
+      if (!supabase) return { status: 'fail', detail: 'Precisa do .env' };
+      const { data, error } = await withTimeout(
+        supabase.functions.invoke('discover', { body: { category: 'praias', ...FLORIPA } }),
+        45_000,
+        'servidor',
+      );
+      if (error) return { status: 'fail', detail: error.message };
+      const d = data as { elements?: unknown[]; cached?: boolean };
+      return { status: 'ok', detail: `${d.elements?.length ?? 0} lugares${d.cached ? ' (guardados)' : ''}` };
     }),
   );
 

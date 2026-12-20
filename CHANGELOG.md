@@ -6,6 +6,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Seções p
 
 ### Fixed
 
+- Descobrir e hostels perto falhavam com o OpenStreetMap lento (teste no iPhone: um servidor passou de 20 s, outro estava cheio). Agora a busca usa retângulo em vez de raio (bem mais rápida no servidor), chama o próximo servidor se o primeiro não responder em 4 s e aceita a primeira resposta. Entrou o servidor overpass.kumi.systems.
+- Se o OpenStreetMap falhar no celular, o Descobrir pede à nova função `discover` do Supabase, que guarda o resultado por 14 dias para todo mundo; para praias, natureza, cultura e passeios ainda tem a reserva da Wikipédia.
 - Mapa em branco: se o mapa não carregar, a aba mostra o motivo, "Tentar de novo" e um botão para abrir o app de mapas do celular. O `react-native-maps` agora é carregado de um jeito que não derruba a tela.
 - "Como chegar" que não abria: se o Apple Mapas não abrir, o app tenta o Google Maps no navegador e, se nada abrir, avisa.
 - Localização não encontrada: quando a permissão foi negada antes, o app explica e abre os Ajustes; também avisa quando o GPS do celular está desligado.
@@ -21,7 +23,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Seções p
 ### Added
 
 - Descobrir no destino por categoria: no roteiro aparece "Descobrir em {destino}" com Praias, Onde comer, Noite, Natureza, Cultura e Passeios. Cada uma lista lugares reais do OpenStreetMap perto do centro (os mais conhecidos com estrela), com dica da categoria, horário, distância, "Ver no mapa" e "+" para pôr no roteiro escolhendo o dia. A lista fica salva para ver sem internet.
-- Tela "Testar mapa e buscas" (Perfil → Algo não funciona?): confere internet, `.env`, servidor, OpenStreetMap, permissão e GPS, e o app de mapas, e deixa enviar o resultado.
+- Tela "Testar mapa e buscas" (Perfil → Algo não funciona?): confere internet, `.env`, servidor, OpenStreetMap (direto e pelo servidor), permissão e GPS, e o app de mapas, e deixa enviar o resultado.
+- Edge Function `discover` (`supabase/functions/discover`): Overpass pelo servidor com cache de 14 dias por cidade e categoria, limite de 120 buscas por hora por rede.
 - "O que conhecer" no destino (com foto) ao criar a viagem e a partir do roteiro.
 - "Livre hoje" e diária média de hostel do destino no orçamento.
 - Código da Edge Function `trip-destination` e as migrations de 18 e 19/12 (0006 a 0009), recuperados do Supabase.

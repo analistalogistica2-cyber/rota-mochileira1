@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 
 import { newId, newInviteCode, nowIso } from '@/lib/ids';
 import { isValidNights, planNightsChange, sortLegs } from '@/lib/legs';
-import { categoryInfo, type DiscoverItem } from '@/lib/discover';
+import { categoryInfo, type DiscoverItem, sourceOf } from '@/lib/discover';
 import { kindFromAttraction, safeHttps } from '@/lib/stops';
 import { supabase } from '@/lib/supabase';
 import { syncNow } from '@/lib/sync';
@@ -500,8 +500,8 @@ export function addDiscoverToTrip(item: DiscoverItem, tripId: string, date: stri
     notes: notes.slice(0, 3000) || null,
     lat: item.lat,
     lng: item.lng,
-    source_url: `https://www.openstreetmap.org/${item.id.replace(/^osm\//, '')}`,
-    source_label: 'OpenStreetMap',
+    source_url: sourceOf(item).url,
+    source_label: sourceOf(item).label,
   });
 }
 

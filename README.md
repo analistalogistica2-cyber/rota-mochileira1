@@ -10,7 +10,7 @@ App de mochileiros para celular (Expo SDK 58 + React Native + Supabase), feito p
 - **Rota multi-cidade**: cidades na ordem da viagem com quantas noites em cada uma (Rio 3 → Paraty 2 → Salvador 4). O app mostra o dia de chegada e de saída de cada cidade; ao mudar as noites de uma cidade, as datas dos passeios seguintes e a data de volta andam junto, até sem internet.
 - **Destino e datas**: ao criar a viagem, o destino tem sugestões enquanto você digita (destinos de mochilão primeiro, com apelidos como "jeri" e "floripa"). As datas são escolhidas num calendário de ida e volta, com atalhos (próximo fim de semana, feriadão, 1 semana, 15 dias), ou em modo flexível (só o mês e quantas noites).
 - **O que conhecer**: escolhido o destino, o app mostra praias, museus, mirantes e outros lugares com foto; os marcados entram no roteiro como "sem dia". Também dá para abrir pelo roteiro.
-- **Descobrir no destino**: no roteiro, "Descobrir em Florianópolis" abre praias, onde comer, noite, natureza, cultura e passeios do lugar (dados do OpenStreetMap, os famosos com estrela), com uma dica por categoria. Um toque no + põe no roteiro já no dia escolhido. Fica salvo para ver offline.
+- **Descobrir no destino**: no roteiro, "Descobrir em Florianópolis" abre praias, onde comer, noite, natureza, cultura e passeios do lugar (dados do OpenStreetMap, os famosos com estrela), com uma dica por categoria. Um toque no + põe no roteiro já no dia escolhido. Fica salvo para ver offline. A busca tenta o OpenStreetMap direto do celular (vários servidores ao mesmo tempo, o primeiro que responde vale), depois a função `discover` do Supabase (cache de 14 dias compartilhado) e, para praias, natureza, cultura e passeios, a Wikipédia.
 - **Roteiro por dia**: cada dia da viagem com as paradas em ordem de horário, tipo da parada (passeio, praia, comer, noite, transporte...), foto e link da fonte; dias vazios aparecem como "dia livre" e os lugares salvos ficam em "Sem dia" até ganhar um dia.
 - **Gastos em grupo**: quem pagou, divide entre quem, por categoria; o app calcula o saldo de cada um e **quem paga quanto pra quem** (com o menor número de Pix).
 - **Mochila**: checklist compartilhado da viagem, com lista básica de mochileiro em um toque.
@@ -87,7 +87,7 @@ src/lib/destination.ts   sugestões de destino, lugares para conhecer e diária 
 src/lib/discover.ts      praias, comer, noite... no destino (Overpass, direto do celular)
 src/components/maps.ts   carrega o mapa sem derrubar a tela
 src/features/diagnostics/  checagens da tela de teste
-supabase/functions/      Edge Functions (atrações, hostels perto, destino)
+supabase/functions/      Edge Functions (atrações, hostels perto, destino, descobrir)
 supabase/migrations/     tabelas + segurança (RLS) + funções de convite
 tests/                   testes da lógica (npm test)
 tests/db/                testes das migrations num Postgres local (npm run test:db)
@@ -116,9 +116,14 @@ tests/db/                testes das migrations num Postgres local (npm run test:
 ## Mapa ou buscas não funcionam
 
 1. Abra **Perfil → Testar mapa e buscas → Começar teste** e veja o que ficou vermelho.
-2. **Arquivo .env**: vermelho quer dizer que o `.env` não está na pasta do projeto (ele não vai para o GitHub). Copie o `.env` antigo para a pasta e rode `npx expo start -c`.
+2. **Arquivo .env**: vermelho quer dizer que o `.env` não está na pasta do projeto (ele não vai para o GitHub). Na pasta do projeto rode `copy .env.example .env` (Windows) ou `cp .env.example .env` e depois `npx expo start -c`. O `.env.example` já tem o endereço e a chave pública do projeto `rota-mochileira`:
+
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://ikinrcqnjxqjkdndxqpe.supabase.co
+   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_hRyEt0lQQbbHHIOT7HK2TA_jWGXUzk2
+   ```
 3. **Permissão de localização** negada: Ajustes do iPhone → Expo Go → Localização → "Durante o Uso".
-4. **OpenStreetMap** vermelho com internet boa: os servidores públicos podem estar cheios; tente de novo em alguns minutos.
+4. **OpenStreetMap direto** vermelho com internet boa: os servidores públicos podem estar cheios. O app usa a reserva pelo servidor (linha "OpenStreetMap pelo servidor"); se as duas ficarem vermelhas, tente de novo em alguns minutos.
 5. **Mapa não abriu**: a aba mostra a mensagem de erro. Mande um print dela.
 
 ## Comandos úteis

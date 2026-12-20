@@ -73,6 +73,7 @@ type DataState = {
 const emptyRows = (): Rows => ({
   trips: {},
   trip_members: {},
+  trip_legs: {},
   stops: {},
   expenses: {},
   packing_items: {},
@@ -83,7 +84,7 @@ const emptyRows = (): Rows => ({
   poll_votes: {},
 });
 
-const CHILD_TABLES = ['trip_members', 'stops', 'expenses', 'packing_items', 'documents', 'journal_entries', 'polls', 'poll_votes'] as const;
+const CHILD_TABLES = ['trip_members', 'trip_legs', 'stops', 'expenses', 'packing_items', 'documents', 'journal_entries', 'polls', 'poll_votes'] as const;
 const MAX_ATTEMPTS = 5;
 
 function enqueue(outbox: Op[], op: Omit<Op, 'id' | 'attempts'>): Op[] {

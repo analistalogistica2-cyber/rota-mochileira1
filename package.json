@@ -43,6 +43,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.16",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
@@ -55,7 +56,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types tests/balances.test.ts && node --experimental-strip-types tests/nearby.test.ts && node --experimental-strip-types tests/contact.test.ts"
+    "test": "node --experimental-strip-types tests/balances.test.ts && node --experimental-strip-types tests/nearby.test.ts && node --experimental-strip-types tests/contact.test.ts && node --experimental-strip-types tests/legs.test.ts",
+    "test:db": "node tests/db/trip_legs.test.mjs"
   },
   "private": true
 }

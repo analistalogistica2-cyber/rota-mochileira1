@@ -8,6 +8,7 @@ import { TripTicket } from '@/components/TripTicket';
 import { Empty, IconButton, Muted, Row, Screen, tap, Txt, type IconName } from '@/components/ui';
 import { computeBalances } from '@/lib/balances';
 import { formatMoney, shortDate } from '@/lib/format';
+import { routeSummary, totalNights } from '@/lib/legs';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import type { Section } from '@/lib/types';
 import {
@@ -17,6 +18,7 @@ import {
   useDocuments,
   useExpenses,
   useJournal,
+  useLegs,
   useMembers,
   usePacking,
   usePolls,
@@ -34,6 +36,7 @@ export default function TripHub() {
   const members = useMembers(id);
   const expenses = useExpenses(id);
   const stops = useStops(id);
+  const legs = useLegs(id);
   const packing = usePacking(id);
   const journal = useJournal(id);
   const polls = usePolls(id);
@@ -69,6 +72,12 @@ export default function TripHub() {
   const tickets = docs.filter((d) => d.kind === 'passagem').length;
 
   const rows: { section: Section; title: string; icon: IconName; summary: string; alert?: string }[] = [
+    {
+      section: 'rota',
+      title: 'Rota',
+      icon: 'git-commit-outline',
+      summary: legs.length === 0 ? 'Cidades e noites em cada uma' : `${pl(totalNights(legs), 'noite', 'noites')}: ${routeSummary(legs)}`,
+    },
     {
       section: 'roteiro',
       title: 'Roteiro',

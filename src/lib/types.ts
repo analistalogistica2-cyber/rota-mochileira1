@@ -33,6 +33,19 @@ export type Stop = {
   updated_at: string;
 };
 
+/** Uma cidade da rota multi-cidade. As datas saem da data de ida + noites das cidades anteriores (src/lib/legs.ts). */
+export type TripLeg = {
+  id: string;
+  trip_id: string;
+  city: string;
+  lat: number | null;
+  lng: number | null;
+  nights: number;
+  position: number;
+  created_at: string;
+  updated_at: string;
+};
+
 export type ExpenseCategory = 'hospedagem' | 'transporte' | 'comida' | 'passeios' | 'compras' | 'outros';
 
 export type Expense = {
@@ -122,6 +135,7 @@ export type PollVote = {
 export type Tables = {
   trips: Trip;
   trip_members: Member;
+  trip_legs: TripLeg;
   stops: Stop;
   expenses: Expense;
   packing_items: PackingItem;
@@ -137,6 +151,7 @@ export type TableName = keyof Tables;
 export const TABLES: TableName[] = [
   'trips',
   'trip_members',
+  'trip_legs',
   'stops',
   'expenses',
   'packing_items',
@@ -151,4 +166,4 @@ export const TABLES: TableName[] = [
 export const LOCAL_USER = '__local_user__';
 
 /** Partes da viagem, cada uma com sua tela. */
-export type Section = 'roteiro' | 'gastos' | 'diario' | 'votacao' | 'carteira' | 'mochila' | 'grupo';
+export type Section = 'rota' | 'roteiro' | 'gastos' | 'diario' | 'votacao' | 'carteira' | 'mochila' | 'grupo';

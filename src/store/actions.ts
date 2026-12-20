@@ -1,7 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { useMemo } from 'react';
 
-import { newId, newInviteCode } from '@/lib/ids';
+import { newId, newInviteCode, nowIso } from '@/lib/ids';
+import { isValidNights, planNightsChange, sortLegs } from '@/lib/legs';
 import { supabase } from '@/lib/supabase';
 import { syncNow } from '@/lib/sync';
 import type { Attraction } from '@/lib/attractions';
@@ -18,6 +19,7 @@ import {
   type Stop,
   type Trip,
   type TripDocument,
+  type TripLeg,
 } from '@/lib/types';
 
 import { getData, useData } from './data';
@@ -170,6 +172,75 @@ export function moveStop(stops: Stop[], index: number, dir: -1 | 1) {
 export function toggleStopDone(stop: Stop) {
   getData().upsert('stops', { ...stop, done: !stop.done });
 }
+
+// ───────────────────────── rota multi-cidade ─────────────────────────
+
+export function useLegs(tripId: string | undefined): TripLeg[] {
+  const all = useData((s) => s.rows.trip_legs);
+  return useMemo(() => sortLegs(Object.values(all).filter((l) => l.trip_id === tripId)), [all, tripId]);
+}
+
+function tripLegs(tripId: string) {
+  return sortLegs(Object.values(getData().rows.trip_legs).filter((l) => l.trip_id === tripId));
+}
+
+export function addLeg(tripId: string, input: { city: string; nights: number; lat?: number | null; lng?: number | null }) {
+  const city = input.city.trim().slice(0, 80);
+  if (!city) throw new Error('Escreva o nome da cidade');
+  if (!isValidNights(input.nights)) throw new Error('O número de noites precisa ficar entre 1 e 365');
+  const legs = tripLegs(tripId);
+  return getData().upsert('trip_legs', {
+    id: newId(),
+    trip_id: tripId,
+    city,
+    lat: input.lat ?? null,
+    lng: input.lng ?? null,
+    nights: input.nights,
+    position: legs.length ? Math.max(...legs.map((l) => l.position)) + 1 : 0,
+    created_at: nowIso(),
+  });
+}
+
+/**
+ * Muda as noites de uma cidade e empurra (ou puxa) as datas dos passeios seguintes
+ * e a data de volta. Tudo vai para a fila e sobe quando houver internet.
+ */
+export function changeLegNights(tripId: string, legId: string, nights: number) {
+  const { rows, upsert } = getData();
+  const trip = rows.trips[tripId];
+  if (!trip) throw new Error('Viagem não encontrada');
+  const stops = Object.values(rows.stops).filter((s) => s.trip_id === trip.id);
+  const plan = planNightsChange({ trip, legs: tripLegs(trip.id), stops, legId, nights });
+  if (plan.deltaDays === 0) return plan;
+  upsert('trip_legs', plan.leg);
+  for (const s of plan.stops) upsert('stops', s);
+  if (plan.endDate !== trip.end_date) upsert('trips', { ...trip, end_date: plan.endDate });
+  return plan;
+}
+
+export function renameLeg(leg: TripLeg, city: string) {
+  const name = city.trim().slice(0, 80);
+  if (!name) throw new Error('Escreva o nome da cidade');
+  getData().upsert('trip_legs', { ...leg, city: name });
+}
+
+/** Troca a cidade de lugar na rota. As datas dos passeios não mudam. */
+export function moveLeg(legs: TripLeg[], index: number, dir: -1 | 1) {
+  const target = index + dir;
+  if (target < 0 || target >= legs.length) return;
+  const reordered = legs.slice();
+  [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  const { upsert } = getData();
+  reordered.forEach((l, i) => {
+    if (l.position !== i) upsert('trip_legs', { ...l, position: i });
+  });
+}
+
+export function removeLeg(leg: TripLeg) {
+  getData().remove('trip_legs', leg.id);
+}
+
+// ───────────────────────── gastos ─────────────────────────
 
 export function saveExpense(input: Omit<Expense, 'updated_at'>) {
   return getData().upsert('expenses', input);

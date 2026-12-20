@@ -7,6 +7,7 @@ App de mochileiros para celular (Expo SDK 58 + React Native + Supabase), feito p
 **O que tem na v1**
 
 - **Viagens em grupo**: crie a viagem, adicione a galera (até quem não tem o app) e convide com um código de 6 letras.
+- **Rota multi-cidade**: cidades na ordem da viagem com quantas noites em cada uma (Rio 3 → Paraty 2 → Salvador 4). O app mostra o dia de chegada e de saída de cada cidade; ao mudar as noites de uma cidade, as datas dos passeios seguintes e a data de volta andam junto, até sem internet.
 - **Roteiro**: paradas em ordem, com data, cidade, anotações, "feito", reordenar e botão que abre a navegação no Google Maps.
 - **Gastos em grupo**: quem pagou, divide entre quem, por categoria; o app calcula o saldo de cada um e **quem paga quanto pra quem** (com o menor número de Pix).
 - **Mochila**: checklist compartilhado da viagem, com lista básica de mochileiro em um toque.
@@ -36,7 +37,9 @@ Abra o **Expo Go** no Android e leia o QR code. Mapa, localização e banco loca
 ## 2. Ligar o Supabase (login + grupo online)
 
 1. Crie um projeto em supabase.com.
-2. No **SQL Editor**, rode os arquivos de `supabase/migrations/` em ordem (0001, 0002, 0003). O 0003 cria a pasta de fotos `trip-files` no Storage.
+2. No **SQL Editor**, rode os arquivos de `supabase/migrations/` em ordem (0001 a 0005). O 0003 cria a pasta de fotos `trip-files` no Storage; o 0005 cria a rota multi-cidade (`trip_legs`).
+
+> O projeto `rota-mochileira` no Supabase tem migrations de 19/12 que não estão nesta pasta (roteiro por dia, preço médio de hostel, destino e datas flexíveis). O código dessas funções se perdeu; as colunas continuam no banco e não atrapalham o app.
 3. Copie `.env.example` para `.env` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Project Settings → API).
 4. Reinicie com `npx expo start -c`.
 
@@ -64,15 +67,18 @@ src/app/                 telas (Expo Router)
   (tabs)/mapa.tsx        Mapa
   (tabs)/lugares.tsx     Hostels e voluntariado
   (tabs)/perfil.tsx      Conta, sincronização, dicas offline
-  trip/[id].tsx          Viagem (abas Roteiro / Gastos / Mochila / Grupo)
+  trip/[id]/index.tsx    painel da viagem
+  trip/[id]/[section].tsx  cada parte da viagem (Rota, Roteiro, Gastos, Diário...)
   new-trip, join-trip, stop-form, expense-form, place-form, login  (modais)
 src/features/trip/       abas da viagem
 src/store/data.ts        banco local + fila de envio (zustand + expo-sqlite)
 src/store/actions.ts     leituras e ações (criar viagem, gasto, parada…)
 src/lib/sync.ts          motor de sincronização com o Supabase
 src/lib/balances.ts      cálculo de saldos e acerto de contas
+src/lib/legs.ts          datas de cada cidade da rota e o "empurrar datas"
 supabase/migrations/     tabelas + segurança (RLS) + funções de convite
-tests/                   teste do acerto de contas (npm test)
+tests/                   testes da lógica (npm test)
+tests/db/                testes das migrations num Postgres local (npm run test:db)
 ```
 
 ## Como a sincronização funciona
@@ -81,6 +87,7 @@ tests/                   teste do acerto de contas (npm test)
 - Toda alteração atualiza a tela na hora e vai para a fila (`outbox`). Várias edições no mesmo item viram um envio só.
 - Com internet e logado: envia a fila em ordem → baixa as viagens em que você participa → junta com o que ainda não subiu.
 - Conflito: vale a última alteração que chegou ao servidor.
+- Rota: mudar as noites de uma cidade gera envios na fila para a cidade, para cada passeio que mudou de data e para a data de volta. A mesma regra existe no banco como `set_leg_nights` (útil para um painel web ou outro cliente); o app usa a versão de `src/lib/legs.ts` para funcionar offline.
 - Segurança: só quem é da viagem lê e edita os dados dela (RLS). Só o dono apaga a viagem; os outros podem "sair".
 
 ## Segurança
@@ -99,7 +106,8 @@ tests/                   teste do acerto de contas (npm test)
 ```bash
 npm run typecheck   # TypeScript
 npx expo lint       # lint
-npm test            # teste do acerto de contas
+npm test            # acerto de contas, hostels, contatos e rota
+npm run test:db     # migration da rota num Postgres local (PGlite)
 ```
 
 ## Próximos passos sugeridos

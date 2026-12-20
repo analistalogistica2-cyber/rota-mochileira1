@@ -57,8 +57,9 @@ async function pull() {
     return (data ?? []) as Tables[T][];
   };
 
-  const [members, stops, expenses, packing, places, documents, journal, polls, votes] = await Promise.all([
+  const [members, legs, stops, expenses, packing, places, documents, journal, polls, votes] = await Promise.all([
     byTrip('trip_members'),
+    byTrip('trip_legs'),
     byTrip('stops'),
     byTrip('expenses'),
     byTrip('packing_items'),
@@ -80,6 +81,7 @@ async function pull() {
   getData().applyRemote({
     trips: (trips.data ?? []) as Tables['trips'][],
     trip_members: members,
+    trip_legs: legs,
     stops,
     expenses,
     packing_items: packing,
